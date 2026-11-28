@@ -35,6 +35,11 @@ npm run build
 https://<帳號>.github.io/baseball-ai-hud/
 ```
 
+目前網址：
+
+- 首頁：https://willykwan-ai.github.io/baseball-ai-hud/
+- 工具：https://willykwan-ai.github.io/baseball-ai-hud/hud/
+
 首次需要在 repo 的 **Settings → Pages → Build and deployment** 確認 Source 為 **GitHub Actions**。之後每次 push 就是一次更新，不需要手動上傳。
 
 ## 使用限制（公開說明）
