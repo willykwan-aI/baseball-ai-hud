@@ -106,14 +106,14 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
         const meta = lang === 'en'
           ? [
               ['Mode', r.mode === 'pitch' ? 'Pitching' : 'Batting'],
-              ['Source', r.source === 'ai' ? '📐 AI measurement' : '🎮 Slider simulation'],
+              ['Source', r.source === 'ai' ? '📐 AI measurement' : r.source === 'dtw' ? '📊 Phase + DTW comparison' : '🎮 Slider simulation'],
               ['Video', r.video || 'Not loaded'],
               ['Ratio', r.ratio],
               ['Generated', fmt(r.generatedAt)]
             ]
           : [
               ['模式', r.modeLabel || (r.mode === 'hit' ? '打擊' : '投球')],
-              ['來源', r.source === 'ai' ? '📐 AI 即時量測' : '🎮 滑桿模擬'],
+              ['來源', r.source === 'ai' ? '📐 AI 即時量測' : r.source === 'dtw' ? '📊 相位＋DTW 比對' : '🎮 滑桿模擬'],
               ['影片', r.video || '未載入'],
               ['比例', r.ratio],
               ['時間', fmt(r.generatedAt)]

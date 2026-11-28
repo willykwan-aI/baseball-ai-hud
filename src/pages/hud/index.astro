@@ -750,6 +750,47 @@
       line-height: 1.5;
     }
 
+    /* ---------- 分析引擎選擇 ---------- */
+    .engine-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin: 0 0 12px;
+    }
+
+    .engine-label { font-size: 11px; font-weight: 800; color: var(--text-muted); letter-spacing: 1px; }
+    .engine-btn {
+      background: rgba(255,255,255,.06);
+      color: var(--text-muted);
+      border: 1px solid rgba(255,255,255,.16);
+      border-radius: 999px;
+      padding: 6px 13px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .engine-btn:hover { color: var(--text-main); border-color: rgba(0,240,255,.5); }
+    .engine-btn.active { background: rgba(0,240,255,.16); color: var(--cyan); border-color: var(--cyan); }
+
+    .dtw-panel {
+      display: none;
+      max-width: 760px;
+      margin: 0 auto 14px;
+      padding: 14px 18px;
+      background: rgba(13, 21, 36, 0.92);
+      border: 1px solid rgba(0,240,255,.35);
+      border-radius: 12px;
+      text-align: center;
+    }
+    .dtw-panel.open { display: block; }
+    .dtw-title { font-size: 13px; font-weight: 800; color: var(--cyan); margin-bottom: 8px; }
+    .dtw-status { font-size: 12px; color: var(--text-main); margin-bottom: 10px; font-weight: 700; }
+    .dtw-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+    .dtw-actions .btn { font-size: 11px; padding: 7px 12px; }
+    .dtw-hint { font-size: 11px; color: var(--text-muted); margin-top: 10px; line-height: 1.6; }
+
     /* ---------- 動作診斷報告彈窗 ---------- */
     .report-overlay {
       position: fixed;
@@ -853,6 +894,30 @@
     <button type="button" class="btn" id="btnReport" onclick="openDiagnosticReport()">📋 產生分析報告</button>
     <button type="button" class="btn btn-export" id="btnExport" onclick="toggleRecording()">🔴 2. 錄製並下載 CapCut 素材</button>
   </div>
+  <!-- 分析引擎選擇 -->
+  <div class="engine-bar" id="engineBar">
+    <span class="engine-label">分析引擎：</span>
+    <button type="button" class="engine-btn active" id="engRule" onclick="setEngine('rule')">✅ 內建規則式</button>
+    <button type="button" class="engine-btn" id="engDtw" onclick="setEngine('dtw')">📊 相位＋DTW</button>
+    <button type="button" class="engine-btn" onclick="showEngineInfo('emcee')">🧊 Biomech Emcee</button>
+    <button type="button" class="engine-btn" onclick="showEngineInfo('ics')">📄 icSPORTS 2026</button>
+    <button type="button" class="engine-btn" onclick="showEngineInfo('kips')">📄 KIPS 2026</button>
+  </div>
+
+  <!-- 簡化相位 + DTW 控制面板 -->
+  <div class="dtw-panel" id="dtwPanel">
+    <div class="dtw-title">簡化相位＋DTW 比對（本機執行、免外部模型）</div>
+    <div class="dtw-status" id="dtwStatus">尚未記錄動作序列</div>
+    <div class="dtw-actions">
+      <button type="button" class="btn" onclick="startDtwCapture('reference')">⏺ 記錄參考動作</button>
+      <button type="button" class="btn" onclick="startDtwCapture('target')">⏺ 記錄目標動作</button>
+      <button type="button" class="btn" onclick="finishDtwCapture()">⏹ 停止記錄</button>
+      <button type="button" class="btn btn-upload" onclick="runDtwCompare()">📊 比較並產生報告</button>
+      <button type="button" class="btn" onclick="clearDtwData()">🗑 清除資料</button>
+    </div>
+    <div class="dtw-hint">先載入「參考影片」記錄一次，再載入「目標影片」記錄一次。記錄時請開啟 AI 自動追蹤並讓影片從頭播放；結束後按比較。相位是由關節角度峰值推估，不是論文訓練出來的分類器。</div>
+  </div>
+
   <div class="save-status" id="saveStatus">💾 儲存位置：尚未設定（按「設定儲存目錄」選擇 video-hud）</div>
 
   <!-- 數值範圍設定：可輸入「起始值 → 目標值」 -->
@@ -950,7 +1015,21 @@
   <canvas id="exportCanvas"></canvas>
 
   <div class="hint-text">
-    💡 <b>操作提示：</b>影片放在 <b>video-hud</b> 資料夾會自動載入。先按<b>「💾 設定儲存目錄」</b>選擇同一資料夾（只需設定一次，之後會記住），錄製完成就會自動存入 <b>AI_棒球分析_日期.mp4</b>。按<b>「🤖 啟用 AI 自動追蹤」</b>讓圓點跟著球員關節移動，<b>模型已內建在 mediapipe/ 資料夾，完全不需連網</b>。追蹤中四條動力 BAR 會<b>改由真實關節角度即時量測</b>（顯示度數），關閉追蹤則退回滑桿模擬值。匯出的 MP4 會保留下方三張數據卡、動力 BAR、數值範圍與 CTA。按<b>「📋 產生分析報告」</b>可檢視動作問題與修正建議，並下載 HTML / JSON 報告。
+    💡 <b>操作提示：</b>影片放在 <b>video-hud</b> 資料夾會自動載入。先按<b>「💾 設定儲存目錄」</b>選擇同一資料夾（只需設定一次，之後會記住），錄製完成就會自動存入 <b>AI_棒球分析_日期.mp4</b>。按<b>「🤖 啟用 AI 自動追蹤」</b>讓圓點跟著球員關節移動，<b>模型已內建在 mediapipe/ 資料夾，完全不需連網</b>。追蹤中四條動力 BAR 會<b>改由真實關節角度即時量測</b>（顯示度數），關閉追蹤則退回滑桿模擬值。匯出的 MP4 會保留下方三張數據卡、動力 BAR、數值範圍與 CTA。按<b>「📋 產生分析報告」</b>可檢視動作問題與修正建議，並下載 HTML / JSON 報告。工具列下方可切換<b>分析引擎</b>：「相位＋DTW」需先記錄參考與目標兩段動作再比較；Biomech Emcee／icSPORTS／KIPS 三項為方法說明與外部連結，<b>尚未整合</b>。
+  </div>
+
+  <!-- 分析引擎方法說明彈窗 -->
+  <div class="report-overlay" id="engineInfoOverlay" onclick="if (event.target === this) closeEngineInfo();">
+    <div class="report-modal" role="dialog" aria-modal="true" aria-label="方法說明">
+      <div class="report-head">
+        <div>
+          <div class="report-eyebrow">METHOD NOTE · 未整合至本站</div>
+          <h2 id="engineInfoTitle">方法說明</h2>
+        </div>
+        <button type="button" class="report-close" onclick="closeEngineInfo()" aria-label="關閉">✕</button>
+      </div>
+      <div class="report-body" id="engineInfoBody"></div>
+    </div>
   </div>
 
   <!-- 動作診斷報告彈窗 -->
@@ -2373,6 +2452,7 @@ if (currentMode === 'pitch') {
 
     function handleVideoEnded() {
       if (isRecording) stopRecording();
+      if (dtwRecording) finishDtwCapture();
     }
 
     function renderExportLoop() {
@@ -2714,6 +2794,17 @@ if (currentMode === 'pitch') {
       const side = chooseSide(lm);
       const m = POSE_IDX[side];
       computeLiveAngles(lm, side);
+      if (dtwRecording && liveAngles) {
+        const sample = {
+          t: video.currentTime,
+          v: BAR_KINDS.map(k => scoreAngle(k, liveAngles[k])),
+          d: BAR_KINDS.map(k => liveAngles[k] == null ? null : Math.round(liveAngles[k]))
+        };
+        if (sample.v.every(v => v != null && isFinite(v))) {
+          dtwSamples.push(sample);
+          updateDtwStatus();
+        }
+      }
       if (currentMode === 'pitch') {
         applyTracked('shoulder', lm[m.shoulder], 0.35);
         applyTracked('elbow', lm[m.elbow], 0.45);
@@ -2765,6 +2856,273 @@ if (currentMode === 'pitch') {
         setSaveStatus(`💾 儲存資料夾：${handle.name}（按錄製時會請求寫入 permission）`, false);
       }
     });
+
+    // ---------- 分析引擎選擇（A：可切換，未整合方法附說明） ----------
+    let currentEngine = 'rule';
+
+    const ENGINE_INFO = {
+      emcee: {
+        title: 'Biomech Emcee（外部專案，未整合）',
+        body: `<p>以 WebMCP 讓人與 AI 操作同一個生物力學工作階段，棒球投球是唯一實作的參考流程；具備同步影片、3D 骨架、事件與有界限的量測。</p>
+          <p><b>為什麼不能直接放在本站：</b>它是獨立的 React / Three.js 應用，需要授權的預先重建 session 與支援 WebMCP 的瀏覽器，不是可嵌入的程式庫。</p>
+          <p><b>本站可借鏡的設計：</b>對球速、肘力矩、受傷風險等無法由單一影片量測的項目回傳「資料不足」，而不是給出看似合理的數字。</p>
+          <p><a href="https://github.com/Ajishpradeep/biomech-emcee" target="_blank" rel="noopener">開啟 GitHub 專案 ↗</a></p>`
+      },
+      ics: {
+        title: 'icSPORTS 2026（論文方法，未整合）',
+        body: `<p>以 YOLOv8 估計六個投球相位，再把 2D 骨架與熟練選手資料用 DTW 對齊，計算各相位 z-score 後交給 Gemini 產生「主要修正點／原因／改善方法」。相位模型 F1 約 0.896，回饋適切性 0.838。</p>
+          <p><b>為什麼不能直接放在本站：</b>相位模型使用 19,516 張自製影像訓練、權重未公開；LLM 回饋需要 API key，靜態網站不能安全保存金鑰。</p>
+          <p><b>本站做法：</b>已用現有 MediaPipe 關節與角度峰值做「相位＋DTW」簡化版（可在本站切換使用），但相位是推估而非訓練模型，回饋為規則式。</p>
+          <p><a href="https://doi.org/10.5220/0015242100004981" target="_blank" rel="noopener">開啟論文 ↗</a></p>`
+      },
+      kips: {
+        title: 'KIPS 2026（論文方法，未整合）',
+        body: `<p>以 YOLOv8n-Pose 提取關節，再用 Conv1D 分類 71 類投手／58 類打者姿勢，相似度驗證準確率分別為 96.50% 與 94.09%；並比較肩斜、站位寬度與手臂 swing 半徑。</p>
+          <p><b>為什麼不能直接放在本站：</b>論文中的 Conv1D 模型權重與訓練資料未公開；僅靠 public YOLOv8n-Pose 無法重現該分類準確率。</p>
+          <p><b>可借鏡的設計：</b>以髖部中心正規化關鍵點、對幀數做固定長度正規化，降低不同機位與動作速度的影響。</p>
+          <p><a href="https://www.manuscriptlink.com/society/kips/conference/ask2026/file/downloadSoConfManuscript/abs/KIPS_C2026A0197F" target="_blank" rel="noopener">開啟論文 PDF ↗</a></p>`
+      }
+    };
+
+    function setEngine(name) {
+      currentEngine = name === 'dtw' ? 'dtw' : 'rule';
+      document.getElementById('engRule').classList.toggle('active', currentEngine === 'rule');
+      document.getElementById('engDtw').classList.toggle('active', currentEngine === 'dtw');
+      document.getElementById('dtwPanel').classList.toggle('open', currentEngine === 'dtw');
+    }
+
+    function showEngineInfo(key) {
+      const info = ENGINE_INFO[key];
+      if (!info) return;
+      document.getElementById('engineInfoTitle').textContent = info.title;
+      document.getElementById('engineInfoBody').innerHTML = info.body;
+      document.getElementById('engineInfoOverlay').classList.add('open');
+    }
+
+    function closeEngineInfo() {
+      document.getElementById('engineInfoOverlay').classList.remove('open');
+    }
+
+    // ---------- B：簡化相位 + DTW（本機、免外部模型） ----------
+    let dtwRecording = null; // 'reference' | 'target' | null
+    let dtwSamples = [];
+    let dtwReference = null;
+    let dtwTarget = null;
+    const DTW_STORAGE_KEY = 'baseballHudDtwReference';
+    const PHASE_ZH = ['準備期', '早期引臂', '後期引臂', '加速期', '減速期', '收尾期'];
+    const PHASE_EN = ['Wind-up', 'Early cocking', 'Late cocking', 'Acceleration', 'Deceleration', 'Follow-through'];
+    const DIM_FIX = [
+      ['下肢蹬伸與前腳落地', 'lower-body drive and foot plant', '先確認前腳落地穩定，加入分腿墊步與單腳穩定練習。', 'Check lead-foot stability first; add split-step and single-leg balance drills.'],
+      ['髖肩分離（2D 近似）', 'hip–shoulder separation (2D approx.)', '練習閉鏈轉髖，讓上半身留在後面再出手。', 'Practice closed-chain hip rotation and keep the upper body back.'],
+      ['軀幹前傾與軸心', 'trunk lean and axis', '保持頭部與胸廓在旋轉軸上，避免過早倒向目標。', 'Keep head and chest on the rotation axis; avoid falling toward the target early.'],
+      ['手臂路徑與肘伸展', 'arm path and elbow extension', '用慢動作檢查手臂路徑與放球時機，避免過早折彎。', 'Review arm path and release timing in slow motion; avoid an early bent elbow.']
+    ];
+
+    try {
+      const saved = JSON.parse(localStorage.getItem(DTW_STORAGE_KEY) || 'null');
+      if (saved && Array.isArray(saved) && saved.length >= 4) dtwReference = saved;
+    } catch (_) { /* 忽略損壞的本機資料 */ }
+
+    function updateDtwStatus() {
+      const el = document.getElementById('dtwStatus');
+      if (!el) return;
+      const ref = dtwReference ? `${dtwReference.length} 幀` : '無';
+      const tgt = dtwTarget ? `${dtwTarget.length} 幀` : '無';
+      const rec = dtwRecording ? (dtwRecording === 'reference' ? '參考動作' : '目標動作') : null;
+      el.textContent = `參考：${ref}　目標：${tgt}　${rec ? '● 正在記錄 ' + rec : ''}`;
+    }
+
+    function startDtwCapture(kind) {
+      if (!video.src || video.readyState < 2) {
+        alert('請先載入影片，再記錄動作序列。');
+        return;
+      }
+      if (!autoTrackEnabled) {
+        if (!confirm('AI 追蹤未開啟，無法取得關節角度。現在開啟嗎？')) return;
+        toggleAutoTrack();
+      }
+      dtwRecording = kind;
+      dtwSamples = [];
+      video.pause();
+      video.currentTime = 0;
+      video.play().catch(() => {});
+      updateDtwStatus();
+    }
+
+    function finishDtwCapture() {
+      if (!dtwRecording) return;
+      const kind = dtwRecording;
+      dtwRecording = null;
+      video.pause();
+      if (dtwSamples.length < 4) {
+        alert('記錄的幀數太少（少於 4 幀）。請確認已開啟 AI 追蹤，並讓影片從頭播放；影片越長，比對越穩定。');
+        updateDtwStatus();
+        return;
+      }
+      if (kind === 'reference') {
+        dtwReference = dtwSamples.slice();
+        try { localStorage.setItem(DTW_STORAGE_KEY, JSON.stringify(dtwReference)); } catch (_) {}
+      } else {
+        dtwTarget = dtwSamples.slice();
+      }
+      updateDtwStatus();
+    }
+
+    function clearDtwData() {
+      dtwRecording = null;
+      dtwSamples = [];
+      dtwReference = null;
+      dtwTarget = null;
+      try { localStorage.removeItem(DTW_STORAGE_KEY); } catch (_) {}
+      updateDtwStatus();
+    }
+
+    function dtwAlign(a, b) {
+      const n = a.length, m = b.length;
+      const dp = Array.from({ length: n + 1 }, () => new Float64Array(m + 1).fill(Infinity));
+      dp[0][0] = 0;
+      for (let i = 1; i <= n; i++) {
+        for (let j = 1; j <= m; j++) {
+          let cost = 0;
+          for (let k = 0; k < 4; k++) {
+            const d = a[i - 1].v[k] - b[j - 1].v[k];
+            cost += d * d;
+          }
+          dp[i][j] = Math.sqrt(cost) + Math.min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1]);
+        }
+      }
+      const path = [];
+      let i = n, j = m;
+      while (i > 0 && j > 0) {
+        path.push([i - 1, j - 1]);
+        const min = Math.min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1]);
+        if (dp[i - 1][j - 1] === min) { i--; j--; }
+        else if (dp[i - 1][j] === min) i--;
+        else j--;
+      }
+      path.reverse();
+      return { distance: dp[n][m], path };
+    }
+
+    function dtwPhaseBounds(series) {
+      const argmax = (idx) => {
+        let best = 0;
+        for (let i = 1; i < series.length; i++) if (series[i].v[idx] > series[best].v[idx]) best = i;
+        return best;
+      };
+      const n = series.length;
+      // 樣本很少時改用固定比例切分，避免峰值落在邊界造成相位倒退
+      const short = n < 15;
+      const knee = short ? Math.floor(n * 0.4) : argmax(0);
+      const sep = short ? Math.floor(n * 0.65) : argmax(1);
+      const elbow = short ? Math.floor(n * 0.85) : argmax(3);
+      const s = Math.max(1, Math.floor(knee * 0.6));
+      const k = Math.max(s + 1, Math.min(knee, n - 4));
+      const p = Math.max(k + 1, Math.min(sep, n - 3));
+      const a = Math.min(n - 1, Math.max(p + 1, Math.min(elbow, n - 2)));
+      return [0, s, k, p, a, n - 1];
+    }
+
+    function dtwPhaseOf(index, bounds) {
+      for (let i = 5; i >= 0; i--) if (index >= bounds[i]) return i;
+      return 0;
+    }
+
+    function buildDtwReport() {
+      const ref = dtwReference, tgt = dtwTarget;
+      const { path } = dtwAlign(tgt, ref);
+      const bounds = dtwPhaseBounds(tgt);
+      const sums = Array.from({ length: 6 }, () => [0, 0, 0, 0, 0]);
+      path.forEach(([i, j]) => {
+        const phase = dtwPhaseOf(i, bounds);
+        sums[phase][0]++;
+        for (let k = 0; k < 4; k++) sums[phase][k + 1] += Math.abs(tgt[i].v[k] - ref[j].v[k]);
+      });
+      const means = sums.map(s => s[0] ? s.slice(1).map(v => v / s[0]) : [0, 0, 0, 0]);
+      const ranked = means.map((m, i) => ({
+        phase: i,
+        mean: m.reduce((a, b) => a + b, 0) / 4,
+        dim: m.indexOf(Math.max(...m))
+      })).filter(x => x.mean > 0).sort((a, b) => b.mean - a.mean).slice(0, 2);
+
+      const findings = [{
+        kind: 'source', level: 'info',
+        title: '簡化相位＋DTW（不是論文訓練模型）',
+        evidence: `以 ${tgt.length} 幀與參考 ${ref.length} 幀對齊；相位由角度峰值推估`,
+        fix: '相位與偏差僅供相對比較，不能當作臨床或教練正式評估；球速與肘力矩仍未量測。',
+        titleEn: 'Simplified phase + DTW (not the trained model from the paper)',
+        evidenceEn: `Aligned ${tgt.length} frames against ${ref.length} reference frames; phases inferred from angle peaks`,
+        fixEn: 'Use these deviations for relative comparison only; they are not a clinical or official coaching assessment. Ball speed and elbow torque are still not measured.'
+      }];
+
+      if (!ranked.length) {
+        findings.push({
+          kind: 'dtw', level: 'good',
+          title: '兩段動作差異很小', evidence: '各相位偏差接近 0',
+          fix: '維持目前的節奏，並換不同機位或不同球種再比較。',
+          titleEn: 'Very small difference between the two deliveries', evidenceEn: 'Phase deviations are close to zero',
+          fixEn: 'Keep the current rhythm and compare again from another camera angle or pitch type.'
+        });
+      }
+
+      ranked.forEach(r => {
+        const level = r.mean > 20 ? 'high' : 'medium';
+        const fix = DIM_FIX[r.dim];
+        findings.push({
+          kind: 'dtw', level,
+          title: `相位「${PHASE_ZH[r.phase]}」偏差較大`,
+          evidence: `平均偏差 ${r.mean.toFixed(1)}／100；主要差異：${fix[0]}`,
+          fix: fix[2],
+          titleEn: `Largest deviation in "${PHASE_EN[r.phase]}"`,
+          evidenceEn: `Mean deviation ${r.mean.toFixed(1)}/100; main difference: ${fix[1]}`,
+          fixEn: fix[3]
+        });
+      });
+
+      const summary = {
+        high: findings.filter(f => f.level === 'high').length,
+        medium: findings.filter(f => f.level === 'medium').length,
+        good: findings.filter(f => f.level === 'good').length
+      };
+      const cfg = dataConfig[currentMode];
+      const last = tgt[tgt.length - 1];
+      const angles = {};
+      const bars = [];
+      BAR_KINDS.forEach((k, i) => {
+        angles[k] = last.d[i] != null ? Math.round(last.d[i]) : null;
+        bars.push({ name: cfg.bars[i].name, val: Math.round(last.v[i]), deg: angles[k], real: true });
+      });
+
+      return {
+        version: 1,
+        generatedAt: new Date().toISOString(),
+        mode: currentMode,
+        modeLabel: currentMode === 'pitch' ? '投球' : '打擊',
+        ratio: currentRatio,
+        source: 'dtw',
+        engine: 'dtw',
+        video: videoSourceLabel || null,
+        slider: parseInt(document.getElementById('progressSlider').value, 10),
+        range: `${cfg.m1.start} → ${cfg.m1.end}${cfg.m1.unit}`,
+        angles, bars, findings, summary,
+        metrics: [1, 2, 3].map(n => ({
+          label: document.getElementById(`m${n}Label`).textContent,
+          val: document.getElementById(`m${n}Val`).textContent
+        }))
+      };
+    }
+
+    function runDtwCompare() {
+      if (!dtwReference || !dtwTarget) {
+        alert('請先記錄「參考動作」與「目標動作」兩段序列。');
+        return;
+      }
+      currentReport = buildDtwReport();
+      reportSaveToStorage(currentReport);
+      setReportLang(reportLang);
+      document.getElementById('reportSiteLink').style.display = location.protocol === 'file:' ? 'none' : '';
+      document.getElementById('reportOverlay').classList.add('open');
+    }
 
     // ---------- 動作診斷報告（本機產生，影片不上傳） ----------
     const REPORT_STORAGE_KEY = 'baseballHudReports';
@@ -2918,14 +3276,14 @@ if (currentMode === 'pitch') {
         ['Mode', r.mode === 'pitch' ? 'Pitching' : 'Batting'],
         ['Video', r.video || 'Not loaded'],
         ['Ratio', r.ratio],
-        ['Data source', r.source === 'ai' ? '📐 AI measurement' : '🎮 Slider simulation'],
+        ['Data source', r.source === 'ai' ? '📐 AI measurement' : r.source === 'dtw' ? '📊 Phase + DTW comparison' : '🎮 Slider simulation'],
         ['Slider', `${r.slider}%`],
         ['Generated', new Date(r.generatedAt).toLocaleString('en-US')]
       ] : [
         ['分析模式', r.modeLabel],
         ['影片', r.video || '未載入'],
         ['輸出比例', r.ratio],
-        ['量測來源', r.source === 'ai' ? '📐 AI 即時量測' : '🎮 滑桿模擬'],
+        ['量測來源', r.source === 'ai' ? '📐 AI 即時量測' : r.source === 'dtw' ? '📊 相位＋DTW 比對' : '🎮 滑桿模擬'],
         ['滑桿位置', `${r.slider}%`],
         ['產生時間', new Date(r.generatedAt).toLocaleString('zh-Hant')]
       ];
@@ -3069,6 +3427,7 @@ if (currentMode === 'pitch') {
     // 開啟頁面時自動讀取 video-hud 資料夾內的預設影片。
     // 本機 file:// 沿用原行為；網站版改讀 manifest.json，空清單時不發出任何請求（避免 404）。
     window.addEventListener('load', () => {
+      updateDtwStatus();
       setTimeout(async () => {
         if (location.protocol === 'file:') {
           loadFromVideoHud(true);
