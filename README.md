@@ -1,0 +1,44 @@
+# baseball-ai-hud
+
+棒球運動科學影片分析 HUD 的 Astro 靜態站，部署在 GitHub Pages。
+
+- 首頁：`src/pages/index.astro`（介紹頁）
+- 工具頁：`src/pages/hud/index.astro`（原本的單檔 HUD，功能完整保留）
+- 離線模型：`public/hud/mediapipe/`（模型隨網站提供，不連外部 CDN）
+- 範例影片：**不放置在網站上**。訪客用自己的 MP4 / MOV；`public/hud/video-hud/` 保留空資料夾以維持原本路徑。
+
+## 本機開發
+
+```bash
+npm install
+npm run dev       # http://localhost:4321/baseball-ai-hud/
+npm run build     # 輸出 dist/
+npm run preview
+```
+
+## 更新工具功能
+
+工具頁是從上一層的 `gemini-code-baseball-AI.html` 自動轉出的（保留全部 CSS 與內聯 JS）。修改 HTML 後在 `astro-app/` 執行：
+
+```bash
+node scripts/build-hud-page.mjs
+npm run build
+```
+
+若直接改 `src/pages/hud/index.astro`，下次跑轉出腳本會被覆蓋；請以 HTML 為來源，或不要再跑轉出腳本。
+
+## 部署
+
+`.github/workflows/deploy.yml` 會在 push 到 `main` 後自動建置並部署到 GitHub Pages，網址：
+
+```
+https://<帳號>.github.io/baseball-ai-hud/
+```
+
+首次需要在 repo 的 **Settings → Pages → Build and deployment** 確認 Source 為 **GitHub Actions**。之後每次 push 就是一次更新，不需要手動上傳。
+
+## 使用限制（公開說明）
+
+- 建議桌面版 Chrome / Edge。資料夾自動存檔使用 File System Access API，需 HTTPS 與使用者授權。
+- 影片只在本機瀏覽器解碼，不上傳到本站。
+- 球速、肩外旋最大角、肘力矩三張卡是滑桿設定的示意值；單一 2D 影片無法可靠量測球速與力矩。追蹤模式下的四條 KINEMATIC BAR 才是真實關節角度。

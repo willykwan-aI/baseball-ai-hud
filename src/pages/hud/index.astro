@@ -1,0 +1,2697 @@
+---
+---
+
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="generator" content={Astro.generator} />
+  <title>棒球運動科學影片分析 HUD｜AI 姿态追蹤 · 數據匯出</title>
+  <link rel="icon" type="image/svg+xml" href={import.meta.env.BASE_URL.replace(/\/?$/, '/') + 'favicon.svg'} />
+  <style is:inline>
+
+    :root {
+      --bg-dark: #070b14;
+      --panel-bg: rgba(11, 17, 30, 0.84);
+      --cyan: #00f0ff;
+      --green: #00ff88;
+      --red: #ff3b5c;
+      --amber: #ffaa00;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+    }
+
+    body {
+      background-color: #030508;
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 16px;
+      background-image: radial-gradient(circle at 50% 15%, #131e36 0%, #030508 75%);
+    }
+
+    /* 頂部控制列 */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 14px;
+      background: rgba(15, 23, 42, 0.96);
+      padding: 10px 16px;
+      border-radius: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      z-index: 200;
+      position: relative;
+    }
+
+    .btn {
+      background: rgba(30, 41, 59, 0.9);
+      color: var(--text-muted);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      user-select: none;
+    }
+
+    .btn:hover {
+      color: #fff;
+      border-color: var(--cyan);
+      transform: translateY(-1px);
+    }
+
+    .btn.active {
+      background: rgba(0, 240, 255, 0.22);
+      color: var(--cyan);
+      border-color: var(--cyan);
+      box-shadow: 0 0 12px rgba(0, 240, 255, 0.3);
+    }
+
+    .btn-upload {
+      background: linear-gradient(135deg, #0284c7, #0d9488);
+      color: #ffffff;
+      border-color: var(--cyan);
+      box-shadow: 0 0 14px rgba(0, 240, 255, 0.35);
+    }
+
+    .btn-export {
+      background: linear-gradient(135deg, #ff3b5c, #e11d48);
+      color: #ffffff;
+      border-color: #ff6b81;
+      box-shadow: 0 0 15px rgba(255, 59, 92, 0.4);
+    }
+
+    .btn-export.recording {
+      background: linear-gradient(135deg, #00ff88, #059669);
+      color: #030508;
+      border-color: #00ff88;
+      animation: pulseExport 1.2s infinite;
+    }
+
+    @keyframes pulseExport {
+      0%, 100% { box-shadow: 0 0 12px rgba(0, 255, 136, 0.6); }
+      50% { box-shadow: 0 0 24px rgba(0, 255, 136, 0.95); }
+    }
+
+    /* 社群廣告主畫布 */
+    .stage-wrapper {
+      position: relative;
+      width: 405px;
+      height: 720px;
+      background: var(--bg-dark);
+      border-radius: 24px;
+      overflow: hidden;
+      border: 1px solid rgba(0, 240, 255, 0.3);
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.9), 0 0 30px rgba(0, 240, 255, 0.12);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: width 0.35s ease, height 0.35s ease;
+    }
+
+    .stage-wrapper.ratio-4-5 {
+      width: 450px;
+      height: 562px;
+    }
+
+    /* ---------- 16:9 橫屏：數據改為右側面板 ---------- */
+    .stage-wrapper.ratio-16-9 {
+      width: 720px;
+      height: 405px;
+    }
+
+    .stage-wrapper.ratio-16-9 .hud-header {
+      padding-right: 262px;
+    }
+
+    .stage-wrapper.ratio-16-9 .biomech-viewport {
+      width: calc(100% - 250px);
+    }
+
+    .stage-wrapper.ratio-16-9 .bottom-hud-stack {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 250px;
+      z-index: 30;
+      justify-content: flex-start;
+      gap: 6px;
+      padding: 8px 10px;
+      overflow-y: auto;
+      background: rgba(7, 11, 20, 0.86);
+      border-left: 1px solid rgba(0, 240, 255, 0.35);
+      backdrop-filter: blur(10px);
+    }
+
+    .stage-wrapper.ratio-16-9 .bottom-hud-stack::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    .stage-wrapper.ratio-16-9 .bottom-hud-stack::-webkit-scrollbar-thumb {
+      background: rgba(0, 240, 255, 0.4);
+      border-radius: 99px;
+    }
+
+    /* 播放控制列：16:9 時由 JS 搬出面板，懸浮在影片區左下（父節點改為 stage） */
+    .stage-wrapper.ratio-16-9 .video-controls-bar {
+      position: absolute;
+      left: 12px;
+      right: 262px;
+      bottom: 10px;
+      z-index: 35;
+      flex-wrap: nowrap;
+      font-size: 10px;
+      padding: 5px 7px;
+      gap: 5px;
+    }
+
+    .stage-wrapper.ratio-16-9 .video-scrubber {
+      min-width: 50px;
+    }
+
+    .stage-wrapper.ratio-16-9 .vc-btn {
+      font-size: 10px;
+      padding: 3px 6px;
+    }
+
+    .stage-wrapper.ratio-16-9 .placeholder-bg {
+      right: 250px;
+    }
+
+    /* 狀態膠囊改放在影片區（左側）水平置中，錄製提示移到左下角避開標題 */
+    .stage-wrapper.ratio-16-9 .track-status {
+      left: calc((100% - 250px) / 2);
+      top: 74px;
+    }
+
+    .stage-wrapper.ratio-16-9 .rec-indicator {
+      left: 14px;
+      top: auto;
+      bottom: 12px;
+      transform: none;
+    }
+
+    .stage-wrapper.ratio-16-9 .metrics-grid {
+      grid-template-columns: 1fr;
+      gap: 5px;
+    }
+
+    .stage-wrapper.ratio-16-9 .metric-card {
+      padding: 4px 8px;
+    }
+
+    .stage-wrapper.ratio-16-9 .metric-label,
+    .stage-wrapper.ratio-16-9 .metric-delta {
+      font-size: 9px;
+      margin-bottom: 0;
+      margin-top: 0;
+    }
+
+    .stage-wrapper.ratio-16-9 .metric-value {
+      font-size: 16px;
+    }
+
+    .stage-wrapper.ratio-16-9 .sequence-panel {
+      padding: 7px 9px;
+    }
+
+    .stage-wrapper.ratio-16-9 .seq-header {
+      font-size: 9px;
+      margin-bottom: 4px;
+      flex-wrap: wrap;
+      row-gap: 2px;
+    }
+
+    .stage-wrapper.ratio-16-9 .seq-bars {
+      gap: 3px;
+    }
+
+    .stage-wrapper.ratio-16-9 .seq-row {
+      font-size: 9px;
+      gap: 6px;
+    }
+
+    .stage-wrapper.ratio-16-9 .seq-name {
+      width: 50px;
+    }
+
+    .stage-wrapper.ratio-16-9 .seq-val {
+      width: 34px;
+    }
+
+    .stage-wrapper.ratio-16-9 .range-caption {
+      font-size: 9px;
+      margin-bottom: 3px;
+    }
+
+    .stage-wrapper.ratio-16-9 .slider-labels {
+      font-size: 9px;
+      margin-bottom: 4px;
+    }
+
+    .stage-wrapper.ratio-16-9 .cta-caption {
+      font-size: 9px;
+      padding: 4px;
+      margin-top: 4px;
+    }
+
+    .stage-wrapper.drag-over {
+      border: 2px dashed #00ff88;
+      box-shadow: 0 0 35px rgba(0, 255, 136, 0.45);
+    }
+
+    .rec-indicator {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(255, 59, 92, 0.92);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 4px 12px;
+      border-radius: 99px;
+      z-index: 50;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+    }
+
+    .rec-indicator.active {
+      display: flex;
+    }
+
+    /* AI 追蹤狀態膠囊 */
+    .track-status {
+      position: absolute;
+      top: 52px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 40;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 99px;
+      background: rgba(11, 17, 30, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #94a3b8;
+      white-space: nowrap;
+      pointer-events: none;
+      backdrop-filter: blur(6px);
+    }
+
+    .track-status.on {
+      color: #00ff88;
+      border-color: #00ff88;
+      box-shadow: 0 0 10px rgba(0, 255, 136, 0.35);
+    }
+
+    .track-status.warn {
+      color: #ffaa00;
+      border-color: #ffaa00;
+    }
+
+    .btn.loading {
+      opacity: 0.65;
+      cursor: wait;
+    }
+
+    /* 底層真實影片播放層 */
+    .video-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      background: #060a12;
+    }
+
+    video#sourceVideo {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+    }
+
+    .placeholder-bg {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0, 240, 255, 0.07) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 240, 255, 0.07) 1px, transparent 1px);
+      background-size: 28px 28px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      z-index: 25;
+    }
+
+    .upload-prompt-box {
+      background: rgba(15, 23, 42, 0.88);
+      border: 1.5px dashed rgba(0, 240, 255, 0.65);
+      padding: 18px 22px;
+      border-radius: 16px;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      transition: all 0.2s;
+      pointer-events: auto;
+    }
+
+    .upload-prompt-box:hover {
+      transform: scale(1.03);
+      border-color: var(--green);
+      background: rgba(15, 23, 42, 0.96);
+    }
+
+    .vignette-overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        to bottom,
+        rgba(5, 9, 17, 0.82) 0%,
+        rgba(5, 9, 17, 0.1) 26%,
+        rgba(5, 9, 17, 0.14) 56%,
+        rgba(5, 9, 17, 0.94) 100%
+      );
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .hud-header {
+      position: relative;
+      z-index: 10;
+      padding: 16px 18px 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+    }
+
+    .brand-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      color: var(--cyan);
+      background: rgba(0, 240, 255, 0.14);
+      backdrop-filter: blur(8px);
+      padding: 4px 9px;
+      border-radius: 6px;
+      border: 1px solid rgba(0, 240, 255, 0.35);
+    }
+
+    .pulse-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+    }
+
+    .hud-title {
+      font-size: 19px;
+      font-weight: 800;
+      margin-top: 5px;
+      text-shadow: 0 2px 10px rgba(0,0,0,0.9);
+    }
+
+    .status-pill {
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 800;
+      border: 1px solid;
+      backdrop-filter: blur(8px);
+    }
+
+    /* 讓透明區域穿透點擊，只允許關節圓點接收滑鼠事件 */
+    .biomech-viewport {
+      position: relative;
+      flex: 1 1 0;
+      z-index: 15;
+      width: 100%;
+      min-height: 0; /* 關鍵：允許壓縮，否則 4:5 時會把下方 BAR 擠出舞台 */
+      pointer-events: none;
+    }
+
+    svg#hudCanvas {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      pointer-events: none;
+    }
+
+    .draggable-joint {
+      cursor: grab;
+      pointer-events: auto;
+    }
+
+    .draggable-joint:active {
+      cursor: grabbing;
+    }
+
+    .bottom-hud-stack {
+      position: relative;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 0 16px 16px;
+    }
+
+    .video-controls-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(15, 23, 42, 0.9);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(0, 240, 255, 0.3);
+      padding: 6px 10px;
+      border-radius: 10px;
+      font-size: 11px;
+    }
+
+    .video-controls-bar.visible {
+      display: flex;
+    }
+
+    .vc-btn {
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+      border: none;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .vc-btn.active-speed {
+      background: var(--cyan);
+      color: #030508;
+    }
+
+    .video-scrubber {
+      flex: 1;
+      height: 4px;
+      accent-color: var(--cyan);
+      cursor: pointer;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+    }
+
+    .metric-card {
+      background: var(--panel-bg);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 11px;
+      padding: 9px 10px;
+    }
+
+    .metric-label {
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-bottom: 3px;
+      font-weight: 600;
+    }
+
+    .metric-value {
+      font-size: 18px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .metric-delta {
+      font-size: 10px;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    .sequence-panel {
+      background: var(--panel-bg);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 11px;
+      padding: 9px 11px;
+    }
+
+    .seq-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+    }
+
+    .seq-bars {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .seq-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 10px;
+    }
+
+    .seq-name {
+      width: 58px;
+      color: #e2e8f0;
+      font-weight: 600;
+    }
+
+    .seq-track {
+      flex: 1;
+      height: 5px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .seq-fill {
+      height: 100%;
+      border-radius: 99px;
+    }
+
+    .seq-val {
+      width: 38px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      font-weight: 700;
+    }
+
+    .save-status {
+      max-width: 900px;
+      width: 100%;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: #ffaa00;
+      margin: 0 0 10px;
+      text-shadow: 0 1px 4px #000;
+    }
+
+    .settings-panel {
+      display: none;
+      max-width: 900px;
+      width: 100%;
+      margin: 0 0 12px;
+      padding: 10px 14px;
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid rgba(0, 240, 255, 0.35);
+      border-radius: 14px;
+      z-index: 190;
+      position: relative;
+    }
+
+    .settings-panel.open {
+      display: block;
+    }
+
+    .settings-title {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--cyan);
+      margin-bottom: 8px;
+    }
+
+    .set-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 6px;
+      font-size: 12px;
+    }
+
+    .set-name {
+      width: 120px;
+      color: #e2e8f0;
+      font-weight: 700;
+    }
+
+    .set-row input {
+      width: 84px;
+      background: rgba(7, 11, 20, 0.9);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 6px;
+      padding: 4px 6px;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .set-arrow {
+      color: var(--cyan);
+      font-weight: 800;
+    }
+
+    .set-unit {
+      color: var(--text-muted);
+      font-size: 11px;
+    }
+
+    .range-caption {
+      font-size: 10px;
+      font-weight: 700;
+      color: #cbd5e1;
+      text-align: center;
+      margin-bottom: 5px;
+      text-shadow: 0 1px 4px #000;
+    }
+
+    .slider-box {
+      padding-top: 2px;
+    }
+
+    .slider-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      margin-bottom: 6px;
+      text-shadow: 0 1px 4px #000;
+    }
+
+    input[type="range"].compare-slider {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 7px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--red) 0%, var(--amber) 50%, var(--green) 100%);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"].compare-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 3px solid var(--cyan);
+      box-shadow: 0 0 14px rgba(0, 240, 255, 0.95);
+      cursor: grab;
+    }
+
+    .cta-caption {
+      margin-top: 8px;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: #f8fafc;
+      background: rgba(0, 240, 255, 0.14);
+      border: 1px dashed rgba(0, 240, 255, 0.4);
+      padding: 6px;
+      border-radius: 8px;
+      backdrop-filter: blur(6px);
+    }
+
+    .hint-text {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--text-muted);
+      text-align: center;
+      max-width: 620px;
+      line-height: 1.5;
+    }
+
+    canvas#exportCanvas {
+      display: none;
+    }
+  
+  </style>
+</head>
+<body>
+
+
+  <!-- 隱藏原生檔案輸入框 -->
+  <input type="file" id="videoUploadInput" accept="video/*,.mp4,.mov,.webm,.m4v,.avi,.mkv" style="position:fixed; top:-999px; left:-999px;" />
+  <input type="file" id="videoHudFolderInput" webkitdirectory directory multiple style="position:fixed; top:-999px; left:-999px;" />
+
+  <!-- 頂部控制列 -->
+  <div class="toolbar" id="toolbar">
+    <button type="button" class="btn btn-upload" onclick="triggerFolderSelect()">📂 1. 從 video-hud 資料夾載入</button>
+    <input type="text" id="videoHudName" value="WhatsApp_Video_2026-11-24_at_9.28.01_PM.mp4" placeholder="video-hud/影片檔名" title="video-hud 資料夾內的影片檔名" style="background:rgba(15,23,42,.9);color:#f8fafc;border:1px solid rgba(0,240,255,.4);border-radius:999px;padding:7px 12px;font-size:12px;width:250px;" />
+    <button type="button" class="btn" onclick="loadFromVideoHud()">▶ 載入</button>
+    <button type="button" class="btn" onclick="triggerFileSelect()" title="從其他位置選擇影片">📁 其他檔案</button>
+    <button type="button" class="btn active" id="btnPitch" onclick="setMode('pitch')">⚾ 投球分析</button>
+    <button type="button" class="btn" id="btnHit" onclick="setMode('hit')">🏏 打擊分析</button>
+    <button type="button" class="btn active" id="btn916" onclick="setRatio('9-16')">📱 9:16 Reels</button>
+    <button type="button" class="btn" id="btn45" onclick="setRatio('4-5')">🖼️ 4:5 貼文</button>
+    <button type="button" class="btn" id="btn169" onclick="setRatio('16-9')">🖥️ 16:9 橫屏</button>
+    <button type="button" class="btn" id="btnResetJoints" onclick="resetCurrentJoints()">↺ 重設關節</button>
+    <button type="button" class="btn" id="btnTrack" onclick="toggleAutoTrack()">🤖 啟用 AI 自動追蹤</button>
+    <button type="button" class="btn" id="btnTrackSide" onclick="cycleTrackSide()" style="display:none;">👤 追蹤側：自動</button>
+    <button type="button" class="btn" id="btnSettings" onclick="toggleSettings()">⚙️ 數值設定</button>
+    <button type="button" class="btn" id="btnExportDir" onclick="chooseExportDirectory()">💾 設定儲存目錄（video-hud）</button>
+    <button type="button" class="btn btn-export" id="btnExport" onclick="toggleRecording()">🔴 2. 錄製並下載 CapCut 素材</button>
+  </div>
+  <div class="save-status" id="saveStatus">💾 儲存位置：尚未設定（按「設定儲存目錄」選擇 video-hud）</div>
+
+  <!-- 數值範圍設定：可輸入「起始值 → 目標值」 -->
+  <div class="settings-panel" id="settingsPanel">
+    <div class="settings-title">⚙️ 數值範圍設定（依目前分析模式，輸入「起始值 → 目標值」）</div>
+    <div id="settingsRows"></div>
+    <button type="button" class="btn btn-upload" onclick="applyMetricSettings()">✓ 套用數值</button>
+  </div>
+
+  <!-- 社群廣告主舞台（支援直接拖放影片） -->
+  <div class="stage-wrapper" id="stage">
+    <div class="rec-indicator" id="recIndicator">● REC 正在合成分析影片 (<span id="recTimer">0.0s</span>)</div>
+    <div class="track-status" id="trackStatus">🤖 AI 追蹤：關閉</div>
+
+    <div class="video-layer">
+      <video id="sourceVideo" loop playsinline muted crossorigin="anonymous"></video>
+      <div class="placeholder-bg" id="placeholderBg">
+        <div class="upload-prompt-box" onclick="triggerFileSelect()">
+          <div style="font-size: 30px; margin-bottom: 6px;">🎬</div>
+          <div style="font-size: 14px; font-weight: 800; color: #00f0ff;">點擊此處 或 直接拖曳影片進來</div>
+          <div style="font-size: 11px; color: #cbd5e1; margin-top: 6px; line-height: 1.5;">
+            支援 MP4 / MOV（5 秒以上慢動作更佳）<br>
+            匯入後拖曳發光圓點對齊球員關節，即可錄製下載！
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="vignette-overlay"></div>
+
+    <!-- 頂部狀態欄 -->
+    <div class="hud-header">
+      <div>
+        <div class="brand-badge"><span class="pulse-dot"></span> SPORTS BIOMECHANICS LAB</div>
+        <div class="hud-title" id="mainTitle">投球動力鏈時序診斷</div>
+      </div>
+      <div class="status-pill" id="statusBadge">⚠️ 能量流失 -28%</div>
+    </div>
+
+    <!-- 中央可拖曳骨架與軌跡視覺（隨數值紅黃綠變色） -->
+    <div class="biomech-viewport">
+      <svg id="hudCanvas" viewBox="0 0 360 320"></svg>
+    </div>
+
+    <!-- 底部數據與控制堆疊區 -->
+    <div class="bottom-hud-stack">
+      <div class="video-controls-bar" id="videoControlsBar">
+        <button type="button" class="vc-btn" id="playPauseBtn" onclick="togglePlayPause()">⏸ 暫停</button>
+        <input type="range" class="video-scrubber" id="videoScrubber" min="0" max="100" value="0" oninput="scrubVideo(this.value)" />
+        <span id="videoTimeLabel" style="font-variant-numeric: tabular-nums; color:#cbd5e1;">0.0s</span>
+        <button type="button" class="vc-btn active-speed" id="spd1" onclick="setPlaybackSpeed(1, 'spd1')">1x</button>
+        <button type="button" class="vc-btn" id="spd05" onclick="setPlaybackSpeed(0.5, 'spd05')">0.5x</button>
+        <button type="button" class="vc-btn" id="spd025" onclick="setPlaybackSpeed(0.25, 'spd025')">0.25x</button>
+      </div>
+
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <div class="metric-label" id="m1Label">實戰球速</div>
+          <div class="metric-value" id="m1Val">124 km/h</div>
+          <div class="metric-delta" id="m1Delta">基準值</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label" id="m2Label">肩外旋最大角</div>
+          <div class="metric-value" id="m2Val">158°</div>
+          <div class="metric-delta" id="m2Delta">活動度受限</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label" id="m3Label">手肘內翻壓力</div>
+          <div class="metric-value" id="m3Val">94 Nm</div>
+          <div class="metric-delta" id="m3Delta">⚠️ 高負荷</div>
+        </div>
+      </div>
+
+      <div class="sequence-panel">
+        <div class="seq-header">
+          <span id="seqTitle">KINEMATIC SEQUENCE 爆發力傳導效率</span>
+          <span id="seqSource" style="font-size:9px;font-weight:800;color:#94a3b8;">🎮 滑桿模擬</span>
+          <span id="seqEfficiency">64%</span>
+        </div>
+        <div class="seq-bars" id="seqBars"></div>
+      </div>
+
+      <div class="slider-box">
+        <div class="range-caption" id="rangeCaption">數值範圍：124 → 133 km/h</div>
+        <div class="slider-labels">
+          <span style="color: #ff6b81;">◀ 調整前（動作代償）</span>
+          <span style="color: #00ff88;">科學優化後 ▶</span>
+        </div>
+        <input type="range" class="compare-slider" id="progressSlider" min="0" max="100" value="15" oninput="updateUI()" />
+        <div class="cta-caption" id="ctaBanner">別再靠感覺盲練｜3 週運動科學調整，球速提升 +9 km/h</div>
+      </div>
+    </div>
+  </div>
+
+  <canvas id="exportCanvas"></canvas>
+
+  <div class="hint-text">
+    💡 <b>操作提示：</b>影片放在 <b>video-hud</b> 資料夾會自動載入。先按<b>「💾 設定儲存目錄」</b>選擇同一資料夾（只需設定一次，之後會記住），錄製完成就會自動存入 <b>AI_棒球分析_日期.mp4</b>。按<b>「🤖 啟用 AI 自動追蹤」</b>讓圓點跟著球員關節移動，<b>模型已內建在 mediapipe/ 資料夾，完全不需連網</b>。追蹤中四條動力 BAR 會<b>改由真實關節角度即時量測</b>（顯示度數），關閉追蹤則退回滑桿模擬值。匯出的 MP4 會保留下方三張數據卡、動力 BAR、數值範圍與 CTA。
+  </div>
+
+  <!-- 容錯提示：若主程式因語法錯誤未載入，顯示可見警告（避免再次「按了沒反應」） -->
+  <script is:inline>
+    window.addEventListener('load', () => {
+      setTimeout(() => {
+        if (!window.__baseballHudReady) {
+          const box = document.createElement('div');
+          box.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;max-width:92vw;background:#ff3b5c;color:#fff;padding:12px 18px;border-radius:12px;font:700 13px/1.5 sans-serif;box-shadow:0 6px 24px #000;text-align:center';
+          box.textContent = '⚠️ 程式腳本未完整載入（JavaScript 錯誤）。請確認檔案沒有被截斷，或重新取得完整檔案。';
+          document.body.appendChild(box);
+        }
+      }, 600);
+    });
+  </script>
+
+  <script is:inline>
+    let currentMode = 'pitch';
+    let currentRatio = '9-16';
+    let currentVideoUrl = null;
+    let dragCounter = 0;
+    let isRecording = false;
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let renderAnimId = null;
+    let recStartTime = 0;
+    let recTimerInterval = null;
+    let draggingKey = null;
+
+    // ---------- MediaPipe Pose AI 自動追蹤狀態 ----------
+    const MP_CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/';
+    const POSE_IDX = {
+      left:  { shoulder: 11, elbow: 13, wrist: 15, hip: 23, knee: 25, ankle: 27, foot: 31 },
+      right: { shoulder: 12, elbow: 14, wrist: 16, hip: 24, knee: 26, ankle: 28, foot: 32 }
+    };
+    let poseInstance = null;
+    let poseLoader = null;
+    let autoTrackEnabled = false;
+    let poseBusy = false;
+    let trackAnimId = null;
+    let trackSide = 'auto';
+    let lastTrackMsg = '';
+    let lastUIUpdate = 0;
+    let sideLock = { side: null, pending: null, frames: 0 };
+    let videoSourceLabel = '';
+    let suppressVideoErrorAlert = false;
+
+    // ---------- 動力鏈追蹤：紅 → 黃 → 綠 狀態色 ----------
+    function getTrackColors(t) {
+      if (t < 0.4) {
+        return { primary: '#ff3b5c', accent: '#ff6b81', bar: '#ff3b5c' };
+      }
+      if (t < 0.7) {
+        return { primary: '#ffaa00', accent: '#ffcc55', bar: '#ffaa00' };
+      }
+      return { primary: '#00ff88', accent: '#66ffb3', bar: '#00ff88' };
+    }
+
+    function getBarColor(val) {
+      if (val < 60) return '#ff3b5c';
+      if (val < 80) return '#ffaa00';
+      return '#00ff88';
+    }
+
+    // ---------- 真實關節角度量測（由 AI 關節座標即時計算） ----------
+    // liveAngles: { elbow, knee, trunk, sep, t } 單位為度；t 為更新時間戳
+    let liveAngles = null;
+    let poseDetected = false; // 目前這一幀是否真的偵測到人體
+
+    function jointAngleDeg(a, b, c) {
+      const v1x = a.x - b.x, v1y = a.y - b.y;
+      const v2x = c.x - b.x, v2y = c.y - b.y;
+      const mag = Math.hypot(v1x, v1y) * Math.hypot(v2x, v2y);
+      if (!mag) return null;
+      const dot = (v1x * v2x + v1y * v2y) / mag;
+      return Math.acos(Math.max(-1, Math.min(1, dot))) * 180 / Math.PI;
+    }
+
+    function lineAngleDeg(a, b) {
+      return Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+    }
+
+    // 把角度換算成 0–100 的效率百分比（依各動作的合理人體範圍）
+    function scoreAngle(kind, deg) {
+      if (deg == null || !isFinite(deg)) return null;
+      const clamp = v => Math.max(0, Math.min(100, v));
+      if (kind === 'knee')   return clamp((deg - 55) / (180 - 55) * 100);  // 膝伸展 55°→180°
+      if (kind === 'elbow')  return clamp((deg - 40) / (180 - 40) * 100);  // 肘伸展 40°→180°
+      if (kind === 'trunk')  return clamp(deg / 45 * 100);                 // 軀幹前傾 0°→45°
+      if (kind === 'sep')    return clamp(deg / 60 * 100);                 // 髖肩分離 0°→60°
+      return null;
+    }
+
+    // 四條 BAR 對應的真實量測項目（投球／打擊共用同一組量測）
+    const BAR_KINDS = ['knee', 'sep', 'trunk', 'elbow'];
+
+    function computeLiveAngles(lm, side) {
+      const m = POSE_IDX[side];
+      const W = video.videoWidth || 16;
+      const H = video.videoHeight || 9;
+      const P = i => ({ x: lm[i].x * W, y: lm[i].y * H });
+      const vis = i => (lm[i] && lm[i].visibility !== undefined ? lm[i].visibility : 1);
+      const next = {};
+
+      if (vis(m.shoulder) > 0.4 && vis(m.elbow) > 0.4 && vis(m.wrist) > 0.4) {
+        next.elbow = jointAngleDeg(P(m.shoulder), P(m.elbow), P(m.wrist));
+      }
+      if (vis(m.hip) > 0.4 && vis(m.knee) > 0.4 && vis(m.ankle) > 0.4) {
+        next.knee = jointAngleDeg(P(m.hip), P(m.knee), P(m.ankle));
+      }
+      if (vis(m.shoulder) > 0.4 && vis(m.hip) > 0.4) {
+        const s = P(m.shoulder), h = P(m.hip);
+        const vx = s.x - h.x, vy = s.y - h.y;
+        const mag = Math.hypot(vx, vy);
+        // 軀幹相對垂直線的前傾角（向上為 0°）
+        if (mag) next.trunk = Math.acos(Math.max(-1, Math.min(1, (-vy) / mag))) * 180 / Math.PI;
+      }
+      // 髖肩分離角：肩線與髖線的夾角（2D 投影近似）
+      if (vis(11) > 0.4 && vis(12) > 0.4 && vis(23) > 0.4 && vis(24) > 0.4) {
+        let d = Math.abs(lineAngleDeg(P(11), P(12)) - lineAngleDeg(P(23), P(24)));
+        d = d % 180;
+        if (d > 90) d = 180 - d;
+        next.sep = d;
+      }
+
+      // 指數平滑，避免數值跳動
+      const prev = liveAngles;
+      const out = {};
+      Object.keys(next).forEach(k => {
+        const v = next[k];
+        if (v == null || !isFinite(v)) return;
+        out[k] = (prev && prev[k] != null) ? prev[k] + (v - prev[k]) * 0.3 : v;
+      });
+      out.t = performance.now();
+      liveAngles = out;
+    }
+
+    // 取得 BAR 資料：AI 追蹤中用真實角度，否則退回滑桿模擬值
+    function getBarsData(t) {
+      const cfg = dataConfig[currentMode];
+      const useReal = autoTrackEnabled && poseDetected && liveAngles &&
+        (performance.now() - liveAngles.t < 800);
+      return cfg.bars.map((b, i) => {
+        if (useReal) {
+          const kind = BAR_KINDS[i];
+          const deg = liveAngles[kind];
+          const val = scoreAngle(kind, deg);
+          if (val != null) {
+            return { name: b.name, val: Math.round(val), deg: Math.round(deg), real: true };
+          }
+        }
+        return { name: b.name, val: Math.round(lerp(b.start, b.end, t)), deg: null, real: false };
+      });
+    }
+
+    const video = document.getElementById('sourceVideo');
+    const fileInput = document.getElementById('videoUploadInput');
+    const stage = document.getElementById('stage');
+    const scrubber = document.getElementById('videoScrubber');
+    const timeLabel = document.getElementById('videoTimeLabel');
+    const svgEl = document.getElementById('hudCanvas');
+    const exportCanvas = document.getElementById('exportCanvas');
+    const exportCtx = exportCanvas.getContext('2d');
+    const btnExport = document.getElementById('btnExport');
+    const recIndicator = document.getElementById('recIndicator');
+    const recTimer = document.getElementById('recTimer');
+
+    const SUPPORTED_EXT_RE = /\.(mp4|mov|webm|m4v|avi|mkv)$/i;
+
+    const joints = {
+      pitch: {
+        shoulder: { x: 165, y: 105 },
+        elbow: { x: 115, y: 95 },
+        hand: { x: 88, y: 55 },
+        hip: { x: 175, y: 175 },
+        frontKnee: { x: 232, y: 215 },
+        frontFoot: { x: 255, y: 268 }
+      },
+      hit: {
+        shoulder: { x: 162, y: 100 },
+        batEnd: { x: 285, y: 95 },
+        hip: { x: 168, y: 172 },
+        frontKnee: { x: 225, y: 218 },
+        frontFoot: { x: 238, y: 268 },
+        backFoot: { x: 105, y: 268 }
+      }
+    };
+
+    const DEFAULT_JOINTS = JSON.parse(JSON.stringify(joints));
+
+    const dataConfig = {
+      pitch: {
+        title: '投球動力鏈時序診斷',
+        seqTitle: 'KINEMATIC SEQUENCE 爆發力傳導順序',
+        cta: '別再靠感覺盲練｜3 週科學調整動力鏈，球速提升 +9 km/h',
+        m1: { label: '實戰球速', start: 124, end: 133, unit: ' km/h' },
+        m2: { label: '肩外旋最大角', start: 158, end: 176, unit: '°' },
+        m3: { label: '手肘內翻力矩', start: 94, end: 75, unit: ' Nm', inverse: true },
+        bars: [
+          { name: '下肢蹬地', start: 68, end: 95 },
+          { name: '骨盆旋轉', start: 62, end: 93 },
+          { name: '軀幹帶動', start: 54, end: 91 },
+          { name: '手臂鞭打', start: 60, end: 96 }
+        ]
+      },
+      hit: {
+        title: '打擊生物力學與揮棒軌跡',
+        seqTitle: 'SWING EFFICIENCY 揮棒能量轉換率',
+        cta: '力量不再擊球前漏光｜調整髖肩分離與前腳支撐，擊球初速 +17 km/h',
+        m1: { label: '擊球初速', start: 128, end: 145, unit: ' km/h' },
+        m2: { label: '髖肩分離角', start: 22, end: 44, unit: '°' },
+        m3: { label: '揮棒攻擊仰角', start: -4, end: 13, unit: '°', plusSign: true },
+        bars: [
+          { name: '前腳煞車', start: 52, end: 94 },
+          { name: '髖部扭轉', start: 60, end: 92 },
+          { name: '入球平面', start: 58, end: 95 },
+          { name: '甜蜜點率', start: 49, end: 89 }
+        ]
+      }
+    };
+
+    function lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function isSupportedVideo(file) {
+      if (!file) return false;
+      if (file.type && file.type.startsWith('video/')) return true;
+      return SUPPORTED_EXT_RE.test(file.name || '');
+    }
+
+    function resetJointsForMode(mode = currentMode) {
+      if (!DEFAULT_JOINTS[mode]) return;
+      joints[mode] = JSON.parse(JSON.stringify(DEFAULT_JOINTS[mode]));
+    }
+
+    function resetCurrentJoints() {
+      resetJointsForMode(currentMode);
+      updateUI();
+    }
+
+    function applyRatio(ratio) {
+      if (isRecording) return;
+      currentRatio = ratio;
+      stage.classList.toggle('ratio-4-5', ratio === '4-5');
+      stage.classList.toggle('ratio-16-9', ratio === '16-9');
+      document.getElementById('btn916').classList.toggle('active', ratio === '9-16');
+      document.getElementById('btn45').classList.toggle('active', ratio === '4-5');
+      document.getElementById('btn169').classList.toggle('active', ratio === '16-9');
+
+      // 16:9 時把播放控制列搬到舞台層（懸浮於影片左下），其他比例放回數據堆疊頂端
+      const controls = document.getElementById('videoControlsBar');
+      const stack = stage.querySelector('.bottom-hud-stack');
+      if (ratio === '16-9') {
+        if (controls.parentElement !== stage) stage.insertBefore(controls, stage.firstChild);
+      } else if (controls.parentElement === stage) {
+        stack.insertBefore(controls, stack.firstChild);
+      }
+    }
+
+    function setRatio(ratio) {
+      if (isRecording) return alert('錄製進行中，請先停止錄製再切換比例。');
+      applyRatio(ratio);
+    }
+
+    function autoFitRatioToVideo(videoEl) {
+      if (!videoEl.videoWidth || !videoEl.videoHeight) return;
+      const aspect = videoEl.videoWidth / videoEl.videoHeight;
+      if (aspect >= 1.25) {
+        applyRatio('16-9');
+      } else if (aspect >= 0.88) {
+        applyRatio('4-5');
+      } else {
+        applyRatio('9-16');
+      }
+    }
+
+    function triggerFileSelect() {
+      fileInput.value = '';
+      fileInput.click();
+    }
+
+    function triggerFolderSelect() {
+      const folderInput = document.getElementById('videoHudFolderInput');
+      folderInput.value = '';
+      folderInput.click();
+    }
+
+    // 共用的影片載入後置處理（兩種來源都走這裡）
+    function prepareVideoPlayback() {
+      video.style.display = 'block';
+      document.getElementById('placeholderBg').style.display = 'none';
+      document.getElementById('videoControlsBar').classList.add('visible');
+      sideLock = { side: null, pending: null, frames: 0 };
+
+      video.onloadedmetadata = () => {
+        suppressVideoErrorAlert = false;
+        scrubber.value = 0;
+        timeLabel.textContent = `0.0s / ${(video.duration || 0).toFixed(1)}s`;
+        autoFitRatioToVideo(video);
+        resetJointsForMode('pitch');
+        resetJointsForMode('hit');
+        updateUI();
+      };
+
+      video.onerror = () => {
+        if (suppressVideoErrorAlert) return;
+        const code = video.error ? video.error.code : '未知';
+        alert(`無法讀取影片「${videoSourceLabel}」（錯誤代碼：${code}）。\n\n請確認檔案放在 video-hud 資料夾、使用 H.264 編碼的 MP4，或按「📂 從 video-hud 資料夾載入」重新選擇。`);
+      };
+
+      video.load();
+      video.play().then(() => {
+        document.getElementById('playPauseBtn').textContent = '⏸ 暫停';
+      }).catch((err) => {
+        console.warn('自動播放需手動點擊播放按鈕:', err);
+        document.getElementById('playPauseBtn').textContent = '▶ 播放';
+      });
+    }
+
+    function loadVideoFile(file) {
+      if (!file) return;
+
+      if (!isSupportedVideo(file)) {
+        alert(`目前不支援此檔案格式（${file.name}），請改用 MP4 或 MOV 影片。`);
+        return;
+      }
+
+      if (currentVideoUrl) {
+        URL.revokeObjectURL(currentVideoUrl);
+        currentVideoUrl = null;
+      }
+
+      currentVideoUrl = URL.createObjectURL(file);
+      videoSourceLabel = file.name + '（本機檔案）';
+      suppressVideoErrorAlert = false;
+      video.src = currentVideoUrl;
+      prepareVideoPlayback();
+    }
+
+    // 直接讀取同目錄下 video-hud/ 資料夾內的影片（適用 file:// 與本機伺服器）
+    function loadFromVideoHud(silent) {
+      const nameEl = document.getElementById('videoHudName');
+      const raw = (nameEl && nameEl.value || '').trim();
+      if (!raw) {
+        if (!silent) alert('請輸入 video-hud 資料夾內的影片檔名。');
+        return false;
+      }
+      const name = raw.replace(/^.*[\\/]/, '');
+      if (currentVideoUrl) {
+        URL.revokeObjectURL(currentVideoUrl);
+        currentVideoUrl = null;
+      }
+      videoSourceLabel = 'video-hud/' + name;
+      suppressVideoErrorAlert = !!silent;
+      video.src = 'video-hud/' + encodeURI(name);
+      prepareVideoPlayback();
+      return true;
+    }
+
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files.length > 0) {
+        loadVideoFile(e.target.files[0]);
+      }
+    });
+
+    document.getElementById('videoHudFolderInput').addEventListener('change', (e) => {
+      const files = Array.from(e.target.files || []).filter(isSupportedVideo);
+      if (!files.length) {
+        alert('video-hud 資料夾內找不到支援的影片檔（MP4 / MOV / WebM / M4V）。');
+        return;
+      }
+      document.getElementById('videoHudName').value = files[0].name;
+      loadVideoFile(files[0]);
+    });
+
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach((eventName) => {
+      window.addEventListener(eventName, (e) => {
+        e.preventDefault();
+      });
+    });
+
+    stage.addEventListener('dragenter', (e) => {
+      e.preventDefault();
+      dragCounter += 1;
+      stage.classList.add('drag-over');
+    });
+
+    stage.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      if (e.dataTransfer) {
+        e.dataTransfer.dropEffect = 'copy';
+      }
+      stage.classList.add('drag-over');
+    });
+
+    stage.addEventListener('dragleave', (e) => {
+      e.preventDefault();
+      dragCounter = Math.max(0, dragCounter - 1);
+      if (dragCounter === 0) {
+        stage.classList.remove('drag-over');
+      }
+    });
+
+    stage.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dragCounter = 0;
+      stage.classList.remove('drag-over');
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        loadVideoFile(e.target ? e.dataTransfer.files[0] : e.dataTransfer.files[0]);
+      }
+    });
+
+    video.addEventListener('timeupdate', () => {
+      if (!video.duration) return;
+      scrubber.value = (video.currentTime / video.duration) * 100;
+      timeLabel.textContent = `${video.currentTime.toFixed(1)}s`;
+    });
+
+    function togglePlayPause() {
+      const btn = document.getElementById('playPauseBtn');
+      if (video.paused) {
+        video.play();
+        btn.textContent = '⏸ 暫停';
+      } else {
+        video.pause();
+        btn.textContent = '▶ 播放';
+      }
+    }
+
+    function scrubVideo(val) {
+      if (!video.duration) return;
+      video.currentTime = (val / 100) * video.duration;
+    }
+
+    function setPlaybackSpeed(rate, btnId) {
+      video.playbackRate = rate;
+      ['spd1', 'spd05', 'spd025'].forEach(id => {
+        document.getElementById(id).classList.toggle('active-speed', id === btnId);
+      });
+    }
+
+    function setMode(mode) {
+      currentMode = mode;
+      document.getElementById('btnPitch').classList.toggle('active', mode === 'pitch');
+      document.getElementById('btnHit').classList.toggle('active', mode === 'hit');
+      renderSettings();
+      updateUI();
+    }
+
+    // ---------- 可輸入的數值範圍（起始值 → 目標值） ----------
+    function toggleSettings() {
+      const panel = document.getElementById('settingsPanel');
+      const open = panel.classList.toggle('open');
+      document.getElementById('btnSettings').classList.toggle('active', open);
+      if (open) renderSettings();
+    }
+
+    function renderSettings() {
+      const cfg = dataConfig[currentMode];
+      const rows = [
+        { key: 'm1', name: cfg.m1.label, unit: cfg.m1.unit },
+        { key: 'm2', name: cfg.m2.label, unit: cfg.m2.unit },
+        { key: 'm3', name: cfg.m3.label, unit: cfg.m3.unit }
+      ];
+      document.getElementById('settingsRows').innerHTML = rows.map(r => `
+        <div class="set-row">
+          <span class="set-name">${r.name}</span>
+          <input type="number" step="any" id="set_${r.key}_start" value="${cfg[r.key].start}" />
+          <span class="set-arrow">→</span>
+          <input type="number" step="any" id="set_${r.key}_end" value="${cfg[r.key].end}" />
+          <span class="set-unit">${r.unit}</span>
+        </div>
+      `).join('');
+    }
+
+    function applyMetricSettings() {
+      const cfg = dataConfig[currentMode];
+      ['m1', 'm2', 'm3'].forEach(k => {
+        const s = parseFloat(document.getElementById(`set_${k}_start`).value);
+        const e = parseFloat(document.getElementById(`set_${k}_end`).value);
+        if (isFinite(s)) cfg[k].start = s;
+        if (isFinite(e)) cfg[k].end = e;
+      });
+      updateUI();
+    }
+
+    function getSVGPoint(evt) {
+      const rect = svgEl.getBoundingClientRect();
+      const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+      const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+      return {
+        x: ((clientX - rect.left) / rect.width) * 360,
+        y: ((clientY - rect.top) / rect.height) * 320
+      };
+    }
+
+    svgEl.addEventListener('mousedown', (e) => {
+      if (e.target.dataset.joint) {
+        if (autoTrackEnabled) disableAutoTrackByUser();
+        draggingKey = e.target.dataset.joint;
+      }
+    });
+    svgEl.addEventListener('touchstart', (e) => {
+      if (e.target.dataset.joint) {
+        if (autoTrackEnabled) disableAutoTrackByUser();
+        draggingKey = e.target.dataset.joint;
+      }
+    }, { passive: true });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!draggingKey || !joints[currentMode][draggingKey]) return;
+      const pt = getSVGPoint(e);
+      joints[currentMode][draggingKey] = {
+        x: Math.max(20, Math.min(340, pt.x)),
+        y: Math.max(20, Math.min(300, pt.y))
+      };
+      updateUI();
+    });
+
+    window.addEventListener('touchmove', (e) => {
+      if (!draggingKey || !joints[currentMode][draggingKey]) return;
+      const pt = getSVGPoint(e);
+      joints[currentMode][draggingKey] = {
+        x: Math.max(20, Math.min(340, pt.x)),
+        y: Math.max(20, Math.min(300, pt.y))
+      };
+      updateUI();
+    }, { passive: true });
+
+    window.addEventListener('mouseup', () => draggingKey = null);
+    window.addEventListener('touchend', () => draggingKey = null);
+
+    function renderSVG(t) {
+      const track = getTrackColors(t);
+      const primaryColor = track.primary;
+      const accentColor = track.accent;
+
+      if (currentMode === 'pitch') {
+        const j = joints.pitch;
+        svgEl.innerHTML = `
+          <ellipse cx="${j.frontFoot.x}" cy="${j.frontFoot.y}" rx="${lerp(24, 44, t)}" ry="10" fill="none" stroke="${primaryColor}" stroke-width="2.2" stroke-dasharray="4 3" />
+          <ellipse cx="${j.frontFoot.x}" cy="${j.frontFoot.y}" rx="${lerp(12, 24, t)}" ry="5" fill="${primaryColor}" opacity="0.4" />
+          <path d="M ${j.hand.x} ${j.hand.y} Q ${(j.hand.x + 335) / 2} ${j.hand.y - 25} 335 ${lerp(125, 92, t)}" fill="none" stroke="${accentColor}" stroke-width="3" stroke-dasharray="6 4" />
+          <circle cx="335" cy="${lerp(125, 92, t)}" r="6" fill="${accentColor}" />
+          <text x="255" y="${lerp(112, 78, t)}" fill="${accentColor}" font-size="11" font-weight="800" style="text-shadow:0 1px 4px #000">轉速 ${Math.round(lerp(1980, 2480, t))} RPM</text>
+          <polyline points="${j.shoulder.x},${j.shoulder.y} ${j.elbow.x},${j.elbow.y} ${j.hand.x},${j.hand.y}" fill="none" stroke="${primaryColor}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="${j.elbow.x}" cy="${j.elbow.y}" r="18" fill="none" stroke="${accentColor}" stroke-width="1.5" stroke-dasharray="3 2" />
+          <rect x="${j.elbow.x - 42}" y="${j.elbow.y - 34}" width="84" height="18" rx="4" fill="rgba(7,11,20,0.82)" stroke="${accentColor}" stroke-width="1" />
+          <text x="${j.elbow.x}" y="${j.elbow.y - 21}" text-anchor="middle" fill="#fff" font-size="10" font-weight="700">肩外旋 ${Math.round(lerp(158, 176, t))}°</text>
+          <line x1="${j.shoulder.x}" y1="${j.shoulder.y}" x2="${j.hip.x}" y2="${j.hip.y}" stroke="${primaryColor}" stroke-width="4.5" stroke-linecap="round" />
+          <polyline points="${j.hip.x},${j.hip.y} ${j.frontKnee.x},${j.frontKnee.y} ${j.frontFoot.x},${j.frontFoot.y}" fill="none" stroke="${primaryColor}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+          ${Object.entries(j).map(([key, pt]) => `
+            <circle class="draggable-joint" data-joint="${key}" cx="${pt.x}" cy="${pt.y}" r="8" fill="#070b14" stroke="${accentColor}" stroke-width="2.5" />
+          `).join('')}
+        `;
+      } else {
+        const j = joints.hit;
+        svgEl.innerHTML = `
+          <path d="M ${j.shoulder.x - 75} ${j.shoulder.y - 25} C ${j.shoulder.x - 30} ${j.hip.y - 10}, ${j.hip.x + 40} ${j.hip.y - 10}, ${j.batEnd.x} ${j.batEnd.y}" fill="none" stroke="${primaryColor}" stroke-width="${lerp(4, 8, t)}" stroke-linecap="round" opacity="0.88" />
+          <path d="M ${j.shoulder.x - 75} ${j.shoulder.y - 25} C ${j.shoulder.x - 30} ${j.hip.y - 10}, ${j.hip.x + 40} ${j.hip.y - 10}, ${j.batEnd.x} ${j.batEnd.y}" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-dasharray="5 4" />
+          <rect x="${j.batEnd.x - 42}" y="${j.batEnd.y - 32}" width="84" height="19" rx="4" fill="rgba(7,11,20,0.85)" stroke="${accentColor}" stroke-width="1" />
+          <text x="${j.batEnd.x}" y="${j.batEnd.y - 19}" text-anchor="middle" fill="${accentColor}" font-size="10" font-weight="800">仰角 ${t >= 0.25 ? '+' : ''}${Math.round(lerp(-4, 13, t))}°</text>
+          <ellipse cx="${j.frontFoot.x}" cy="${j.frontFoot.y}" rx="${lerp(22, 46, t)}" ry="10" fill="${accentColor}" opacity="${lerp(0.25, 0.5, t)}" />
+          <ellipse cx="${j.frontFoot.x}" cy="${j.frontFoot.y}" rx="${lerp(22, 46, t)}" ry="10" fill="none" stroke="${accentColor}" stroke-width="1.5" stroke-dasharray="3 2" />
+          <line x1="${j.hip.x - 28}" y1="${j.hip.y}" x2="${j.hip.x + 28}" y2="${j.hip.y}" stroke="#ffaa00" stroke-width="3" />
+          <line x1="${j.shoulder.x - 24}" y1="${j.shoulder.y}" x2="${j.shoulder.x + 24}" y2="${j.shoulder.y}" stroke="${accentColor}" stroke-width="3" />
+          <rect x="${j.hip.x - 88}" y="${(j.hip.y + j.shoulder.y) / 2 - 10}" width="78" height="18" rx="4" fill="rgba(7,11,20,0.82)" />
+          <text x="${j.hip.x - 49}" y="${(j.hip.y + j.shoulder.y) / 2 + 3}" text-anchor="middle" fill="#fff" font-size="10" font-weight="700">分離角 ${Math.round(lerp(22, 44, t))}°</text>
+          <line x1="${j.shoulder.x}" y1="${j.shoulder.y}" x2="${j.hip.x}" y2="${j.hip.y}" stroke="${primaryColor}" stroke-width="4.5" />
+          <line x1="${j.shoulder.x}" y1="${j.shoulder.y}" x2="${j.batEnd.x}" y2="${j.batEnd.y}" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" />
+          <polyline points="${j.hip.x},${j.hip.y} ${j.frontKnee.x},${j.frontKnee.y} ${j.frontFoot.x},${j.frontFoot.y}" fill="none" stroke="${primaryColor}" stroke-width="4.5" stroke-linejoin="round" />
+          <line x1="${j.hip.x}" y1="${j.hip.y}" x2="${j.backFoot.x}" y2="${j.backFoot.y}" stroke="${primaryColor}" stroke-width="4" opacity="0.8" />
+          ${Object.entries(j).map(([key, pt]) => `
+            <circle class="draggable-joint" data-joint="${key}" cx="${pt.x}" cy="${pt.y}" r="8" fill="#070b14" stroke="${accentColor}" stroke-width="2.5" />
+          `).join('')}
+        `;
+      }
+    }
+
+    function updateUI() {
+      const sliderEl = document.getElementById('progressSlider');
+      if (!sliderEl) return;
+      const sliderVal = parseInt(sliderEl.value, 10);
+      const t = sliderVal / 100;
+      const cfg = dataConfig[currentMode];
+
+      document.getElementById('mainTitle').textContent = cfg.title;
+      document.getElementById('seqTitle').textContent = cfg.seqTitle;
+      document.getElementById('ctaBanner').textContent = cfg.cta;
+      document.getElementById('rangeCaption').textContent =
+        `數值範圍：${cfg.m1.start} → ${cfg.m1.end}${cfg.m1.unit}`;
+      document.getElementById('rangeCaption').style.color = getTrackColors(t).primary;
+
+      const statusBadge = document.getElementById('statusBadge');
+      if (t < 0.4) {
+        statusBadge.textContent = currentMode === 'pitch' ? '⚠️ 能量流失 -28%' : '⚠️ 前腳支撐崩潰';
+        statusBadge.style.color = '#ff3b5c';
+        statusBadge.style.borderColor = '#ff3b5c';
+        statusBadge.style.background = 'rgba(255, 59, 92, 0.2)';
+      } else if (t < 0.75) {
+        statusBadge.textContent = '⚡ 動作力學校準中';
+        statusBadge.style.color = '#ffaa00';
+        statusBadge.style.borderColor = '#ffaa00';
+        statusBadge.style.background = 'rgba(255, 170, 0, 0.2)';
+      } else {
+        statusBadge.textContent = '✅ 最佳生物力學區間';
+        statusBadge.style.color = '#00ff88';
+        statusBadge.style.borderColor = '#00ff88';
+        statusBadge.style.background = 'rgba(0, 255, 136, 0.2)';
+      }
+
+      const v1 = Math.round(lerp(cfg.m1.start, cfg.m1.end, t));
+      const d1 = v1 - cfg.m1.start;
+      const track = getTrackColors(t);
+      document.getElementById('m1Label').textContent = cfg.m1.label;
+      document.getElementById('m1Val').textContent = `${v1}${cfg.m1.unit}`;
+      document.getElementById('m1Val').style.color = track.primary;
+      document.getElementById('m1Delta').textContent = d1 > 0 ? `▲ +${d1}${cfg.m1.unit}` : '基準表現';
+      document.getElementById('m1Delta').style.color = d1 > 0 ? track.accent : '#94a3b8';
+
+      const v2 = Math.round(lerp(cfg.m2.start, cfg.m2.end, t));
+      const d2 = v2 - cfg.m2.start;
+      document.getElementById('m2Label').textContent = cfg.m2.label;
+      document.getElementById('m2Val').textContent = `${v2}${cfg.m2.unit}`;
+      document.getElementById('m2Val').style.color = track.primary;
+      document.getElementById('m2Delta').textContent = d2 > 0 ? `▲ +${d2}${cfg.m2.unit} 優化` : '角度受限';
+      document.getElementById('m2Delta').style.color = d2 > 0 ? track.accent : '#ffaa00';
+
+      const v3 = Math.round(lerp(cfg.m3.start, cfg.m3.end, t));
+      const d3 = v3 - cfg.m3.start;
+      document.getElementById('m3Label').textContent = cfg.m3.label;
+      document.getElementById('m3Val').textContent = `${cfg.m3.plusSign && v3 > 0 ? '+' : ''}${v3}${cfg.m3.unit}`;
+      document.getElementById('m3Val').style.color = track.primary;
+      if (cfg.m3.inverse) {
+        document.getElementById('m3Delta').textContent = d3 < 0 ? `▼ 壓力 ${d3}${cfg.m3.unit}` : '⚠️ 受傷高風險';
+        document.getElementById('m3Delta').style.color = d3 < 0 ? '#00ff88' : '#ff3b5c';
+      } else {
+        document.getElementById('m3Delta').textContent = v3 >= 8 ? '🔥 強勁平飛區' : '滾地球偏多';
+        document.getElementById('m3Delta').style.color = v3 >= 8 ? '#00ff88' : '#ff3b5c';
+      }
+
+      const barsContainer = document.getElementById('seqBars');
+      const barData = getBarsData(t);
+      let totalEff = 0;
+      barsContainer.innerHTML = barData.map(b => {
+        totalEff += b.val;
+        const barColor = getBarColor(b.val);
+        const shown = b.real && b.deg != null ? `${b.deg}°` : `${b.val}%`;
+        return `
+          <div class="seq-row">
+            <span class="seq-name">${b.name}</span>
+            <div class="seq-track"><div class="seq-fill" style="width:${b.val}%; background:${barColor};"></div></div>
+            <span class="seq-val" style="color:${barColor};">${shown}</span>
+          </div>
+        `;
+      }).join('');
+
+      const avgEff = Math.round(totalEff / barData.length);
+      document.getElementById('seqEfficiency').textContent = `${avgEff}%`;
+      document.getElementById('seqEfficiency').style.color = getBarColor(avgEff);
+
+      // 標示資料來源：真實量測 vs 模擬
+      const realMode = barData.some(b => b.real);
+      const srcEl = document.getElementById('seqSource');
+      if (srcEl) {
+        if (realMode) {
+          srcEl.textContent = '📐 AI 即時量測';
+          srcEl.style.color = '#00ff88';
+        } else if (autoTrackEnabled) {
+          srcEl.textContent = '⚠️ 未偵測到人體，量測暫停';
+          srcEl.style.color = '#ffaa00';
+        } else {
+          srcEl.textContent = '🎮 滑桿模擬';
+          srcEl.style.color = '#94a3b8';
+        }
+      }
+
+      renderSVG(t);
+    }
+
+    // ---------- 離屏 Canvas 合成與錄製下載 ----------
+    let recStopTimeout = null;
+
+    // ---------- 自動儲存至指定資料夾 ----------
+    let exportDirHandle = null;
+    let dirPermissionReady = false;
+
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function drawExportSkeleton(ctx, primaryColor, accentColor, t) {
+if (currentMode === 'pitch') {
+        const j = joints.pitch;
+        ctx.strokeStyle = primaryColor;
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.ellipse(j.frontFoot.x, j.frontFoot.y, lerp(24, 44, t), 10, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.strokeStyle = accentColor;
+        ctx.lineWidth = 3;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.moveTo(j.hand.x, j.hand.y);
+        ctx.quadraticCurveTo((j.hand.x + 335) / 2, j.hand.y - 25, 335, lerp(125, 92, t));
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = accentColor;
+        ctx.beginPath(); ctx.arc(335, lerp(125, 92, t), 6, 0, Math.PI * 2); ctx.fill();
+        ctx.font = 'bold 11px sans-serif';
+        ctx.fillText(`轉速 ${Math.round(lerp(1980, 2480, t))} RPM`, 250, lerp(112, 78, t));
+
+        ctx.strokeStyle = primaryColor;
+        ctx.lineWidth = 4.5;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(j.shoulder.x, j.shoulder.y);
+        ctx.lineTo(j.elbow.x, j.elbow.y);
+        ctx.lineTo(j.hand.x, j.hand.y);
+        ctx.moveTo(j.shoulder.x, j.shoulder.y);
+        ctx.lineTo(j.hip.x, j.hip.y);
+        ctx.lineTo(j.frontKnee.x, j.frontKnee.y);
+        ctx.lineTo(j.frontFoot.x, j.frontFoot.y);
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(7,11,20,0.85)';
+        roundRect(ctx, j.elbow.x - 42, j.elbow.y - 34, 84, 18, 4);
+        ctx.fill();
+        ctx.strokeStyle = accentColor; ctx.lineWidth = 1; ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(`肩外旋 ${Math.round(lerp(158, 176, t))}°`, j.elbow.x, j.elbow.y - 21);
+        ctx.textAlign = 'left';
+
+        Object.values(j).forEach(pt => {
+          ctx.fillStyle = '#070b14';
+          ctx.strokeStyle = accentColor;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.arc(pt.x, pt.y, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        });
+      } else {
+        const j = joints.hit;
+        ctx.strokeStyle = primaryColor;
+        ctx.lineWidth = lerp(4, 8, t);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(j.shoulder.x - 75, j.shoulder.y - 25);
+        ctx.bezierCurveTo(j.shoulder.x - 30, j.hip.y - 10, j.hip.x + 40, j.hip.y - 10, j.batEnd.x, j.batEnd.y);
+        ctx.stroke();
+
+        ctx.fillStyle = accentColor;
+        ctx.globalAlpha = 0.35;
+        ctx.beginPath();
+        ctx.ellipse(j.frontFoot.x, j.frontFoot.y, lerp(22, 46, t), 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+
+        ctx.strokeStyle = '#ffaa00'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(j.hip.x - 28, j.hip.y); ctx.lineTo(j.hip.x + 28, j.hip.y); ctx.stroke();
+        ctx.strokeStyle = primaryColor;
+        ctx.beginPath(); ctx.moveTo(j.shoulder.x - 24, j.shoulder.y); ctx.lineTo(j.shoulder.x + 24, j.shoulder.y); ctx.stroke();
+
+        ctx.strokeStyle = primaryColor; ctx.lineWidth = 4.5;
+        ctx.beginPath();
+        ctx.moveTo(j.shoulder.x, j.shoulder.y); ctx.lineTo(j.hip.x, j.hip.y);
+        ctx.lineTo(j.frontKnee.x, j.frontKnee.y); ctx.lineTo(j.frontFoot.x, j.frontFoot.y);
+        ctx.moveTo(j.hip.x, j.hip.y); ctx.lineTo(j.backFoot.x, j.backFoot.y);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3.5;
+        ctx.beginPath(); ctx.moveTo(j.shoulder.x, j.shoulder.y); ctx.lineTo(j.batEnd.x, j.batEnd.y); ctx.stroke();
+
+        ctx.fillStyle = 'rgba(7,11,20,0.85)';
+        roundRect(ctx, j.batEnd.x - 42, j.batEnd.y - 32, 84, 19, 4);
+        ctx.fill();
+        ctx.strokeStyle = accentColor; ctx.lineWidth = 1; ctx.stroke();
+        ctx.fillStyle = accentColor; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(`仰角 ${t >= 0.25 ? '+' : ''}${Math.round(lerp(-4, 13, t))}°`, j.batEnd.x, j.batEnd.y - 19);
+        ctx.textAlign = 'left';
+
+        Object.values(j).forEach(pt => {
+          ctx.fillStyle = '#070b14'; ctx.strokeStyle = accentColor; ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.arc(pt.x, pt.y, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        });
+      }
+    }
+
+    function drawExportFrame(ctx, W, H) {
+      if (currentRatio === '16-9') { drawExportFrameWide(ctx, W, H); return; }
+      const sliderVal = parseInt(document.getElementById('progressSlider').value, 10);
+      const t = sliderVal / 100;
+      const cfg = dataConfig[currentMode];
+      const track = getTrackColors(t);
+      const primaryColor = track.primary;
+      const accentColor = track.accent;
+
+      ctx.fillStyle = '#070b14';
+      ctx.fillRect(0, 0, W, H);
+
+      if (video.readyState >= 2 && video.videoWidth > 0) {
+        const vw = video.videoWidth;
+        const vh = video.videoHeight;
+        const scale = Math.max(W / vw, H / vh);
+        const dw = vw * scale;
+        const dh = vh * scale;
+        ctx.drawImage(video, (W - dw) / 2, (H - dh) / 2, dw, dh);
+      } else {
+        ctx.strokeStyle = 'rgba(0, 240, 255, 0.08)';
+        ctx.lineWidth = 2;
+        for (let gx = 0; gx < W; gx += 56) {
+          ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
+        }
+        for (let gy = 0; gy < H; gy += 56) {
+          ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+        }
+      }
+
+      const grad = ctx.createLinearGradient(0, 0, 0, H);
+      grad.addColorStop(0, 'rgba(5, 9, 17, 0.85)');
+      grad.addColorStop(0.25, 'rgba(5, 9, 17, 0.12)');
+      grad.addColorStop(0.55, 'rgba(5, 9, 17, 0.16)');
+      grad.addColorStop(1, 'rgba(5, 9, 17, 0.96)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+
+      const scaleFactor = W / 405;
+      ctx.save();
+      ctx.scale(scaleFactor, scaleFactor);
+      const vW = 405;
+      const vH = H / scaleFactor;
+
+      ctx.fillStyle = 'rgba(0, 240, 255, 0.16)';
+      roundRect(ctx, 18, 16, 178, 22, 6);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0, 240, 255, 0.45)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      ctx.fillStyle = '#00ff88';
+      ctx.beginPath(); ctx.arc(28, 27, 3.5, 0, Math.PI * 2); ctx.fill();
+
+      ctx.fillStyle = '#00f0ff';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.fillText('SPORTS BIOMECHANICS LAB', 37, 30.5);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 19px sans-serif';
+      ctx.fillText(cfg.title, 18, 59);
+
+      const badgeText = document.getElementById('statusBadge').textContent;
+      const badgeColor = t < 0.4 ? '#ff3b5c' : (t < 0.75 ? '#ffaa00' : '#00ff88');
+      ctx.fillStyle = 'rgba(11, 17, 30, 0.85)';
+      roundRect(ctx, vW - 142, 16, 124, 26, 8);
+      ctx.fill();
+      ctx.strokeStyle = badgeColor;
+      ctx.stroke();
+      ctx.fillStyle = badgeColor;
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(badgeText, vW - 80, 33);
+      ctx.textAlign = 'left';
+
+      ctx.save();
+      const viewportTop = 68;
+      const viewportH = vH - 315;
+      const svgScaleX = (vW - 32) / 360;
+      const svgScaleY = viewportH / 320;
+      ctx.translate(16, viewportTop);
+      ctx.scale(svgScaleX, svgScaleY);
+
+      drawExportSkeleton(ctx, primaryColor, accentColor, t);
+
+      ctx.restore();
+
+      const bottomBaseY = vH - 232;
+      const cardW = (vW - 32 - 14) / 3;
+      const cardsData = [
+        {
+          label: document.getElementById('m1Label').textContent,
+          val: document.getElementById('m1Val').textContent,
+          delta: document.getElementById('m1Delta').textContent,
+          valColor: track.primary,
+          deltaColor: document.getElementById('m1Delta').style.color || '#94a3b8'
+        },
+        {
+          label: document.getElementById('m2Label').textContent,
+          val: document.getElementById('m2Val').textContent,
+          delta: document.getElementById('m2Delta').textContent,
+          valColor: track.primary,
+          deltaColor: document.getElementById('m2Delta').style.color || '#ffaa00'
+        },
+        {
+          label: document.getElementById('m3Label').textContent,
+          val: document.getElementById('m3Val').textContent,
+          delta: document.getElementById('m3Delta').textContent,
+          valColor: track.primary,
+          deltaColor: document.getElementById('m3Delta').style.color || '#ff3b5c'
+        }
+      ];
+
+      cardsData.forEach((c, idx) => {
+        const cx = 16 + idx * (cardW + 7);
+        ctx.fillStyle = 'rgba(11, 17, 30, 0.86)';
+        roundRect(ctx, cx, bottomBaseY, cardW, 64, 11);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '600 10px sans-serif';
+        ctx.fillText(c.label, cx + 10, bottomBaseY + 18);
+
+        ctx.fillStyle = c.valColor;
+        ctx.font = '800 18px sans-serif';
+        ctx.fillText(c.val, cx + 10, bottomBaseY + 42);
+
+        ctx.fillStyle = c.deltaColor;
+        ctx.font = '700 10px sans-serif';
+        ctx.fillText(c.delta, cx + 10, bottomBaseY + 57);
+      });
+
+      const seqY = vH - 160;
+      ctx.fillStyle = 'rgba(11, 17, 30, 0.86)';
+      roundRect(ctx, 16, seqY, vW - 32, 78, 11);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '700 10px sans-serif';
+      ctx.fillText(document.getElementById('seqTitle').textContent, 27, seqY + 17);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = document.getElementById('seqEfficiency').style.color || '#00ff88';
+      ctx.fillText(document.getElementById('seqEfficiency').textContent, vW - 27, seqY + 17);
+      ctx.textAlign = 'left';
+
+      getBarsData(t).forEach((b, i) => {
+        const val = b.val;
+        const y = seqY + 30 + i * 12;
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = '600 9px sans-serif';
+        ctx.fillText(b.name, 27, y + 7);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+        roundRect(ctx, 95, y, vW - 165, 6, 3);
+        ctx.fill();
+        const barColor = getBarColor(val);
+        ctx.fillStyle = barColor;
+        roundRect(ctx, 95, y, (vW - 165) * val / 100, 6, 3);
+        ctx.fill();
+        ctx.textAlign = 'right';
+        ctx.fillText(b.real && b.deg != null ? `${b.deg}°` : `${val}%`, vW - 27, y + 7);
+        ctx.textAlign = 'left';
+      });
+
+      const sliderY = vH - 64;
+      ctx.fillStyle = track.primary;
+      ctx.font = '700 9px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`數值範圍：${cfg.m1.start} → ${cfg.m1.end}${cfg.m1.unit}`, vW / 2, sliderY - 18);
+      ctx.textAlign = 'left';
+
+      ctx.fillStyle = '#ff6b81';
+      ctx.font = '700 10px sans-serif';
+      ctx.fillText('◀ 調整前（動作代償）', 16, sliderY - 6);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#00ff88';
+      ctx.fillText('科學優化後 ▶', vW - 16, sliderY - 6);
+      ctx.textAlign = 'left';
+
+      const trackGrad = ctx.createLinearGradient(16, 0, vW - 16, 0);
+      trackGrad.addColorStop(0, '#ff3b5c');
+      trackGrad.addColorStop(0.5, '#ffaa00');
+      trackGrad.addColorStop(1, '#00ff88');
+      ctx.fillStyle = trackGrad;
+      roundRect(ctx, 16, sliderY, vW - 32, 7, 4);
+      ctx.fill();
+
+      const thumbX = 16 + (vW - 32) * t;
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = primaryColor;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(thumbX, sliderY + 3.5, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      const ctaY = vH - 34;
+      ctx.fillStyle = 'rgba(0, 240, 255, 0.14)';
+      roundRect(ctx, 16, ctaY, vW - 32, 26, 8);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0, 240, 255, 0.4)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 3]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(document.getElementById('ctaBanner').textContent, vW / 2, ctaY + 17);
+      ctx.textAlign = 'left';
+
+      ctx.restore();
+    }
+
+    // ---------- 16:9 橫屏匯出幀：左側影片＋骨架、右側數據面板 ----------
+    function drawExportFrameWide(ctx, W, H) {
+      const sliderVal = parseInt(document.getElementById('progressSlider').value, 10);
+      const t = sliderVal / 100;
+      const cfg = dataConfig[currentMode];
+      const track = getTrackColors(t);
+      const primaryColor = track.primary;
+      const accentColor = track.accent;
+
+      ctx.fillStyle = '#070b14';
+      ctx.fillRect(0, 0, W, H);
+
+      if (video.readyState >= 2 && video.videoWidth > 0) {
+        const vw = video.videoWidth;
+        const vh = video.videoHeight;
+        const scale = Math.max(W / vw, H / vh);
+        const dw = vw * scale;
+        const dh = vh * scale;
+        ctx.drawImage(video, (W - dw) / 2, (H - dh) / 2, dw, dh);
+      } else {
+        ctx.strokeStyle = 'rgba(0, 240, 255, 0.08)';
+        ctx.lineWidth = 2;
+        for (let gx = 0; gx < W; gx += 56) {
+          ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
+        }
+        for (let gy = 0; gy < H; gy += 56) {
+          ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+        }
+      }
+
+      const grad = ctx.createLinearGradient(0, 0, 0, H);
+      grad.addColorStop(0, 'rgba(5, 9, 17, 0.85)');
+      grad.addColorStop(0.25, 'rgba(5, 9, 17, 0.12)');
+      grad.addColorStop(0.55, 'rgba(5, 9, 17, 0.16)');
+      grad.addColorStop(1, 'rgba(5, 9, 17, 0.96)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+
+      const scaleFactor = W / 720;
+      ctx.save();
+      ctx.scale(scaleFactor, scaleFactor);
+      const vW = 720;
+      const vH = H / scaleFactor;
+      const panelX = 470;
+
+      // 頂部品牌與標題（影片區）
+      ctx.fillStyle = 'rgba(0, 240, 255, 0.16)';
+      roundRect(ctx, 18, 16, 178, 22, 6);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0, 240, 255, 0.45)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      ctx.fillStyle = '#00ff88';
+      ctx.beginPath(); ctx.arc(28, 27, 3.5, 0, Math.PI * 2); ctx.fill();
+
+      ctx.fillStyle = '#00f0ff';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.fillText('SPORTS BIOMECHANICS LAB', 37, 30.5);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 19px sans-serif';
+      ctx.fillText(cfg.title, 18, 59);
+
+      // 狀態徽章靠影片區右緣（避免壓到右側數據面板）
+      const badgeText = document.getElementById('statusBadge').textContent;
+      const badgeColor = t < 0.4 ? '#ff3b5c' : (t < 0.75 ? '#ffaa00' : '#00ff88');
+      const badgeX = panelX - 134;
+      ctx.fillStyle = 'rgba(11, 17, 30, 0.85)';
+      roundRect(ctx, badgeX, 16, 124, 26, 8);
+      ctx.fill();
+      ctx.strokeStyle = badgeColor;
+      ctx.stroke();
+      ctx.fillStyle = badgeColor;
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(badgeText, badgeX + 62, 33);
+      ctx.textAlign = 'left';
+
+      // 骨架視窗（左側影片區，360×320 座標空間）
+      ctx.save();
+      ctx.translate(16, 68);
+      ctx.scale((panelX - 32) / 360, (vH - 84) / 320);
+      drawExportSkeleton(ctx, primaryColor, accentColor, t);
+      ctx.restore();
+
+      // 右側數據面板底
+      ctx.fillStyle = 'rgba(7, 11, 20, 0.93)';
+      ctx.fillRect(panelX, 0, vW - panelX, vH);
+      ctx.strokeStyle = 'rgba(0, 240, 255, 0.35)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(panelX + 0.5, 0);
+      ctx.lineTo(panelX + 0.5, vH);
+      ctx.stroke();
+
+      const x0 = panelX + 10;
+      const cw = vW - panelX - 20;
+
+      const cardsData = [
+        {
+          label: document.getElementById('m1Label').textContent,
+          val: document.getElementById('m1Val').textContent,
+          delta: document.getElementById('m1Delta').textContent,
+          valColor: track.primary,
+          deltaColor: document.getElementById('m1Delta').style.color || '#94a3b8'
+        },
+        {
+          label: document.getElementById('m2Label').textContent,
+          val: document.getElementById('m2Val').textContent,
+          delta: document.getElementById('m2Delta').textContent,
+          valColor: track.primary,
+          deltaColor: document.getElementById('m2Delta').style.color || '#ffaa00'
+        },
+        {
+          label: document.getElementById('m3Label').textContent,
+          val: document.getElementById('m3Val').textContent,
+          delta: document.getElementById('m3Delta').textContent,
+          valColor: track.primary,
+          deltaColor: document.getElementById('m3Delta').style.color || '#ff3b5c'
+        }
+      ];
+
+      cardsData.forEach((c, idx) => {
+        const cy = 14 + idx * 54;
+        ctx.fillStyle = 'rgba(11, 17, 30, 0.86)';
+        roundRect(ctx, x0, cy, cw, 50, 10);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '600 10px sans-serif';
+        ctx.fillText(c.label, x0 + 10, cy + 15);
+
+        ctx.fillStyle = c.valColor;
+        ctx.font = '800 18px sans-serif';
+        ctx.fillText(c.val, x0 + 10, cy + 38);
+
+        ctx.fillStyle = c.deltaColor;
+        ctx.font = '700 10px sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(c.delta, x0 + cw - 10, cy + 38);
+        ctx.textAlign = 'left';
+      });
+
+      // KINEMATIC SEQUENCE 面板
+      const seqY = 180;
+      ctx.fillStyle = 'rgba(11, 17, 30, 0.86)';
+      roundRect(ctx, x0, seqY, cw, 100, 10);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '700 9px sans-serif';
+      ctx.fillText(document.getElementById('seqTitle').textContent, x0 + 10, seqY + 16);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = document.getElementById('seqEfficiency').style.color || '#00ff88';
+      ctx.fillText(document.getElementById('seqEfficiency').textContent, x0 + cw - 10, seqY + 16);
+      ctx.textAlign = 'left';
+
+      getBarsData(t).forEach((b, i) => {
+        const val = b.val;
+        const y = seqY + 30 + i * 14;
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = '600 9px sans-serif';
+        ctx.fillText(b.name, x0 + 10, y + 7);
+
+        const barX = x0 + 66;
+        const barW = cw - 66 - 46;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+        roundRect(ctx, barX, y, barW, 6, 3);
+        ctx.fill();
+
+        ctx.fillStyle = getBarColor(val);
+        roundRect(ctx, barX, y, barW * val / 100, 6, 3);
+        ctx.fill();
+
+        ctx.textAlign = 'right';
+        ctx.fillText(b.real && b.deg != null ? `${b.deg}°` : `${val}%`, x0 + cw - 10, y + 7);
+        ctx.textAlign = 'left';
+      });
+
+      // 數值範圍說明
+      ctx.fillStyle = track.primary;
+      ctx.font = '700 9px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`數值範圍：${cfg.m1.start} → ${cfg.m1.end}${cfg.m1.unit}`, x0 + cw / 2, 300);
+      ctx.textAlign = 'left';
+
+      // 調整前 / 優化後 標籤
+      ctx.fillStyle = '#ff6b81';
+      ctx.font = '700 9px sans-serif';
+      ctx.fillText('◀ 調整前（動作代償）', x0, 318);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#00ff88';
+      ctx.fillText('科學優化後 ▶', x0 + cw, 318);
+      ctx.textAlign = 'left';
+
+      // 比較滑桿
+      const trackGrad = ctx.createLinearGradient(x0, 0, x0 + cw, 0);
+      trackGrad.addColorStop(0, '#ff3b5c');
+      trackGrad.addColorStop(0.5, '#ffaa00');
+      trackGrad.addColorStop(1, '#00ff88');
+      ctx.fillStyle = trackGrad;
+      roundRect(ctx, x0, 326, cw, 7, 4);
+      ctx.fill();
+
+      const thumbX = x0 + cw * t;
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = primaryColor;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(thumbX, 329.5, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // CTA 標語
+      ctx.fillStyle = 'rgba(0, 240, 255, 0.14)';
+      roundRect(ctx, x0, 352, cw, 32, 8);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0, 240, 255, 0.4)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 3]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 8px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(document.getElementById('ctaBanner').textContent, x0 + cw / 2, 372);
+      ctx.textAlign = 'left';
+
+      ctx.restore();
+    }
+
+    function getExportMimeType() {
+      // 優先輸出 MP4（CapCut 可直接匯入），不支援時才退回 WebM
+      const candidates = [
+        'video/mp4;codecs=avc1.42E01E',
+        'video/mp4',
+        'video/webm;codecs=vp9',
+        'video/webm;codecs=vp8',
+        'video/webm'
+      ];
+      if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return '';
+      return candidates.find(m => MediaRecorder.isTypeSupported(m)) || '';
+    }
+
+    function setSaveStatus(text, ok) {
+      const el = document.getElementById('saveStatus');
+      if (!el) return;
+      el.textContent = text;
+      el.style.color = ok ? '#00ff88' : '#ffaa00';
+    }
+
+    function idbPutDir(handle) {
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) { resolve(); return; }
+        const req = indexedDB.open('baseballHudFS', 1);
+        req.onupgradeneeded = () => req.result.createObjectStore('dirs');
+        req.onsuccess = () => {
+          const db = req.result;
+          const tx = db.transaction('dirs', 'readwrite');
+          tx.objectStore('dirs').put(handle, 'exportDir');
+          tx.oncomplete = () => { db.close(); resolve(); };
+          tx.onerror = () => { db.close(); reject(tx.error); };
+        };
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function idbGetDir() {
+      return new Promise((resolve) => {
+        if (!window.indexedDB) { resolve(null); return; }
+        const req = indexedDB.open('baseballHudFS', 1);
+        req.onupgradeneeded = () => req.result.createObjectStore('dirs');
+        req.onsuccess = () => {
+          const db = req.result;
+          const tx = db.transaction('dirs', 'readonly');
+          const get = tx.objectStore('dirs').get('exportDir');
+          get.onsuccess = () => { resolve(get.result || null); db.close(); };
+          get.onerror = () => { resolve(null); db.close(); };
+        };
+        req.onerror = () => resolve(null);
+      });
+    }
+
+    function updateDirButton() {
+      const btn = document.getElementById('btnExportDir');
+      if (!btn) return;
+      btn.textContent = exportDirHandle
+        ? `💾 儲存目錄：${exportDirHandle.name}`
+        : '💾 設定儲存目錄（video-hud）';
+      btn.classList.toggle('active', !!exportDirHandle);
+    }
+
+    async function chooseExportDirectory() {
+      if (!window.showDirectoryPicker) {
+        alert('目前瀏覽器不支援自動寫入資料夾，請改用最新版 Chrome / Edge。');
+        return;
+      }
+      try {
+        const handle = await window.showDirectoryPicker({
+          id: 'baseball-hud-export',
+          mode: 'readwrite'
+        });
+        exportDirHandle = handle;
+        dirPermissionReady = true;
+        updateDirButton();
+        setSaveStatus(`儲存資料夾已設定：${handle.name}`, true);
+        try { await idbPutDir(handle); } catch (err) { console.warn('储存目录记录失败', err); }
+      } catch (err) {
+        if (err.name !== 'AbortError') alert('設定資料夾失敗：' + err.message);
+      }
+    }
+
+    async function prepareDirForWrite() {
+      if (!exportDirHandle) return false;
+      const opts = { mode: 'readwrite' };
+      try {
+        let perm = await exportDirHandle.queryPermission(opts);
+        if (perm !== 'granted') perm = await exportDirHandle.requestPermission(opts);
+        dirPermissionReady = (perm === 'granted');
+      } catch (err) {
+        dirPermissionReady = false;
+      }
+      return dirPermissionReady;
+    }
+
+    async function saveBlobToDir(blob, filename) {
+      if (!exportDirHandle || !dirPermissionReady) return false;
+      try {
+        const fileHandle = await exportDirHandle.getFileHandle(filename, { create: true });
+        const writable = await fileHandle.createWritable();
+        await writable.write(blob);
+        await writable.close();
+        return true;
+      } catch (err) {
+        console.warn('寫入資料夾失敗:', err);
+        return false;
+      }
+    }
+
+    function buildExportFilename(ext) {
+      const d = new Date();
+      const p = (n) => String(n).padStart(2, '0');
+      const stamp = `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+      return `AI_棒球分析_${stamp}.${ext}`;
+    }
+
+    async function downloadRecorded() {
+      if (!recordedChunks.length) return;
+      const mime = getExportMimeType() || 'video/webm';
+      const blob = new Blob(recordedChunks, { type: mime });
+      const ext = mime.indexOf('mp4') !== -1 ? 'mp4' : 'webm';
+      const filename = buildExportFilename(ext);
+
+      const saved = await saveBlobToDir(blob, filename);
+      if (saved) {
+        setSaveStatus(`✓ 已存入 ${exportDirHandle.name}/${filename}（含完整分析數據）`, true);
+        return;
+      }
+
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      setSaveStatus(`已下載 ${filename}（未指定資料夾，存到瀏覽器下載區）`, false);
+    }
+
+    function handleVideoEnded() {
+      if (isRecording) stopRecording();
+    }
+
+    function renderExportLoop() {
+      if (!isRecording) return;
+      drawExportFrame(exportCtx, exportCanvas.width, exportCanvas.height);
+      renderAnimId = requestAnimationFrame(renderExportLoop);
+    }
+
+    function startRecording() {
+      if (!video.src || (!currentVideoUrl && !videoSourceLabel)) {
+        alert('請先載入影片（按「📂 從 video-hud 資料夾載入」），再開始錄製。');
+        return;
+      }
+      if (video.readyState < 2 || !video.videoWidth) {
+        alert('影片還沒解碼完成，請稍等一下再按錄製。若持續失敗，請改用 H.264 編碼的 MP4。');
+        return;
+      }
+      const captureFn = exportCanvas.captureStream || exportCanvas.mozCaptureStream;
+      if (!captureFn || !window.MediaRecorder) {
+        alert('目前瀏覽器不支援畫面錄製，請改用最新版 Chrome / Edge（或 Safari 16+）。');
+        return;
+      }
+
+      const rect = stage.getBoundingClientRect();
+      exportCanvas.width = Math.max(2, Math.round(rect.width * 2));
+      exportCanvas.height = Math.max(2, Math.round(rect.height * 2));
+      drawExportFrame(exportCtx, exportCanvas.width, exportCanvas.height);
+
+      const stream = captureFn.call(exportCanvas, 30);
+      const mimeType = getExportMimeType();
+      try {
+        mediaRecorder = new MediaRecorder(stream, mimeType
+          ? { mimeType: mimeType, videoBitsPerSecond: 8000000 }
+          : { videoBitsPerSecond: 8000000 });
+      } catch (err) {
+        alert('無法啟動錄製：' + err.message);
+        return;
+      }
+
+      recordedChunks = [];
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) recordedChunks.push(e.data);
+      };
+      mediaRecorder.onstop = () => {
+        downloadRecorded();
+        stream.getTracks().forEach(track => track.stop());
+      };
+      mediaRecorder.onerror = (e) => {
+        console.error('MediaRecorder 錯誤:', e);
+        stopRecording();
+      };
+
+      isRecording = true;
+      btnExport.classList.add('recording');
+      btnExport.textContent = '■ 停止並下載';
+      recIndicator.classList.add('active');
+      recStartTime = performance.now();
+      recTimer.textContent = '0.0s';
+      recTimerInterval = setInterval(() => {
+        recTimer.textContent = `${((performance.now() - recStartTime) / 1000).toFixed(1)}s`;
+      }, 100);
+
+      video.loop = false;
+      video.addEventListener('ended', handleVideoEnded);
+      video.currentTime = 0;
+      video.play().catch(() => {});
+
+      mediaRecorder.start(200);
+      renderAnimId = requestAnimationFrame(renderExportLoop);
+
+      const maxMs = (video.duration && isFinite(video.duration))
+        ? video.duration * 1000 + 1500
+        : 30000;
+      recStopTimeout = setTimeout(() => {
+        if (isRecording) {
+          alert('已達影片長度上限，自動停止錄製並下載。');
+          stopRecording();
+        }
+      }, maxMs);
+    }
+
+    function stopRecording() {
+      if (!isRecording) return;
+      isRecording = false;
+      cancelAnimationFrame(renderAnimId);
+      clearInterval(recTimerInterval);
+      clearTimeout(recStopTimeout);
+      btnExport.classList.remove('recording');
+      btnExport.textContent = '🔴 2. 錄製並下載 CapCut 素材';
+      recIndicator.classList.remove('active');
+      video.loop = true;
+      video.removeEventListener('ended', handleVideoEnded);
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+      }
+    }
+
+    async function toggleRecording() {
+      if (isRecording) {
+        stopRecording();
+      } else {
+        await prepareDirForWrite();
+        startRecording();
+      }
+    }
+
+    // ---------- AI 姿態自動追蹤（MediaPipe Pose） ----------
+    function setTrackStatus(text, kind) {
+      if (text === lastTrackMsg) return;
+      lastTrackMsg = text;
+      const el = document.getElementById('trackStatus');
+      el.textContent = text;
+      el.className = 'track-status' + (kind ? ' ' + kind : '');
+    }
+
+    function sideLabel() {
+      return trackSide === 'auto' ? '自動' : (trackSide === 'left' ? '左側' : '右側');
+    }
+
+    // ---------- 離線模型：本機 mediapipe/ 資料夾優先，失敗才連 CDN ----------
+    let mpLocalMode = false;
+    const mpUriCache = {};
+
+    function mpLoadScript(src) {
+      return new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = src;
+        s.crossOrigin = 'anonymous';
+        s.onload = () => resolve(true);
+        s.onerror = () => reject(new Error(src));
+        document.head.appendChild(s);
+      });
+    }
+
+    function mpLocalURI(file) {
+      const b64 = window.__MP_B64 && window.__MP_B64[file];
+      if (!b64) return null;
+      if (mpUriCache[file]) return mpUriCache[file];
+      const mime = /\.wasm$/.test(file) ? 'application/wasm'
+        : /\.js$/.test(file) ? 'text/javascript'
+        : 'application/octet-stream';
+      mpUriCache[file] = `data:${mime};base64,${b64}`;
+      return mpUriCache[file];
+    }
+
+    function loadPoseLibrary() {
+      if (window.Pose) return Promise.resolve();
+      if (poseLoader) return poseLoader;
+      poseLoader = (async () => {
+        // 1) 嘗試本機 mediapipe/pose.js（不需網路）
+        try {
+          await mpLoadScript('mediapipe/pose.js');
+        } catch (e) {
+          // 本機不存在 → 走 CDN
+          await mpLoadScript(MP_CDN + 'pose.js');
+          return;
+        }
+        // 2) 本機 pose.js 成功 → 載入離線二進位資源（20MB，本機約 0.25 秒）
+        try {
+          await mpLoadScript('mediapipe/pose-offline-assets.js');
+          mpLocalMode = !!(window.__MP_B64 && window.__MP_B64['pose_landmark_full.tflite']);
+        } catch (e) {
+          mpLocalMode = false; // 資源包缺失 → locateFile 退回 CDN
+        }
+      })();
+      return poseLoader;
+    }
+
+    async function ensurePoseInstance() {
+      if (poseInstance) return poseInstance;
+      setTrackStatus(mpLocalMode ? '🤖 正在啟用本機 AI 模型…' : '🤖 正在載入 AI 模型（首次約 5–15 秒）…', 'warn');
+      await loadPoseLibrary();
+      setTrackStatus(mpLocalMode ? '🤖 正在啟用本機 AI 模型…' : '🤖 正在載入 AI 模型（首次約 5–15 秒）…', 'warn');
+      poseInstance = new window.Pose({
+        locateFile: (f) => {
+          if (mpLocalMode) {
+            const uri = mpLocalURI(f);
+            if (uri) return uri;
+            // 本機沒有的檔案（例如非 SIMD 備援）→ 退回 CDN
+          }
+          return MP_CDN + f;
+        }
+      });
+      poseInstance.setOptions({
+        modelComplexity: 1,
+        smoothLandmarks: true,
+        enableSegmentation: false,
+        minDetectionConfidence: 0.5,
+        minTrackingConfidence: 0.5
+      });
+      poseInstance.onResults(onPoseResults);
+      await poseInstance.initialize();
+      return poseInstance;
+    }
+
+    async function toggleAutoTrack() {
+      if (autoTrackEnabled) {
+        stopAutoTrack();
+        return;
+      }
+      if (!video.src || video.readyState < 2 || !video.videoWidth) {
+        alert('請先載入影片（按「📂 從 video-hud 資料夾載入」），再啟用 AI 自動追蹤。');
+        return;
+      }
+      const btn = document.getElementById('btnTrack');
+      btn.classList.add('loading');
+      btn.textContent = '🤖 載入模型中…';
+      try {
+        await ensurePoseInstance();
+        autoTrackEnabled = true;
+        btn.classList.remove('loading');
+        btn.classList.add('active');
+        btn.textContent = '🤖 AI 追蹤：開啟';
+        document.getElementById('btnTrackSide').style.display = '';
+        setTrackStatus('🤖 AI 追蹤中（' + sideLabel() + '）', 'on');
+        trackAnimId = requestAnimationFrame(trackingLoop);
+      } catch (err) {
+        btn.classList.remove('loading');
+        btn.textContent = '🤖 啟用 AI 自動追蹤';
+        setTrackStatus('⚠️ AI 模型載入失敗', 'warn');
+        alert('AI 模型載入失敗：' + err.message + '\n\n本機模型在 mediapipe/ 資料夾；若該資料夾不完整，需可連到 cdn.jsdelivr.net。請使用最新版 Chrome / Edge。');
+      }
+    }
+
+    function stopAutoTrack() {
+      autoTrackEnabled = false;
+      poseDetected = false;
+      cancelAnimationFrame(trackAnimId);
+      const btn = document.getElementById('btnTrack');
+      btn.classList.remove('active', 'loading');
+      btn.textContent = '🤖 啟用 AI 自動追蹤';
+      document.getElementById('btnTrackSide').style.display = 'none';
+      setTrackStatus('🤖 AI 追蹤：關閉', '');
+    }
+
+    function disableAutoTrackByUser() {
+      if (autoTrackEnabled) {
+        stopAutoTrack();
+        setTrackStatus('✋ 已切回手動調整（拖曳圓點）', 'warn');
+      }
+    }
+
+    function cycleTrackSide() {
+      trackSide = trackSide === 'auto' ? 'left' : (trackSide === 'left' ? 'right' : 'auto');
+      sideLock = { side: null, pending: null, frames: 0 };
+      document.getElementById('btnTrackSide').textContent = '👤 追蹤側：' + sideLabel();
+      if (autoTrackEnabled) setTrackStatus('🤖 AI 追蹤中（' + sideLabel() + '）', 'on');
+    }
+
+    async function trackingLoop() {
+      if (!autoTrackEnabled) return;
+      if (video.readyState >= 2 && !video.paused && !poseBusy && poseInstance) {
+        poseBusy = true;
+        try {
+          await poseInstance.send({ image: video });
+        } catch (err) {
+          console.warn('Pose send 失敗:', err);
+        }
+        poseBusy = false;
+      }
+      if (autoTrackEnabled) trackAnimId = requestAnimationFrame(trackingLoop);
+    }
+
+    function chooseSide(lm) {
+      if (trackSide !== 'auto') return trackSide;
+      const score = (s) => {
+        const m = POSE_IDX[s];
+        return [m.shoulder, m.elbow, m.wrist, m.hip, m.knee]
+          .reduce((sum, i) => sum + (lm[i] && lm[i].visibility ? lm[i].visibility : 0), 0);
+      };
+      const right = score('right');
+      const left = score('left');
+      const best = right >= left ? 'right' : 'left';
+      const margin = Math.abs(right - left);
+
+      // 迟滯機制：連續多幀且差距明顯才換邊，避免左右來回抖動
+      if (best === sideLock.side) {
+        sideLock.pending = null;
+        sideLock.frames = 0;
+      } else if (best === sideLock.pending) {
+        sideLock.frames += 1;
+        if (sideLock.frames >= 8 && margin > 0.5) {
+          sideLock.side = best;
+          sideLock.pending = null;
+          sideLock.frames = 0;
+        }
+      } else {
+        sideLock.pending = best;
+        sideLock.frames = 1;
+      }
+      return sideLock.side || best;
+    }
+
+    // 將影片正規化座標 → 螢幕座標 → SVG viewBox 座標（自動處理 cover 裁切與版面比例）
+    function poseToSVG(lm) {
+      const sr = stage.getBoundingClientRect();
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+      if (!sr.width || !vw || !vh || !lm) return null;
+      const scale = Math.max(sr.width / vw, sr.height / vh);
+      const dw = vw * scale;
+      const dh = vh * scale;
+      const clientX = sr.left + (sr.width - dw) / 2 + lm.x * dw;
+      const clientY = sr.top + (sr.height - dh) / 2 + lm.y * dh;
+      const ctm = svgEl.getScreenCTM();
+      if (!ctm) return null;
+      const p = svgEl.createSVGPoint();
+      p.x = clientX;
+      p.y = clientY;
+      const q = p.matrixTransform(ctm.inverse());
+      return { x: q.x, y: q.y };
+    }
+
+    function applyTracked(key, lm, alpha) {
+      const cur = joints[currentMode][key];
+      if (!cur || !lm) return;
+      const vis = lm.visibility === undefined ? 1 : lm.visibility;
+      if (vis < 0.3) return;
+      const pt = poseToSVG(lm);
+      if (!pt || !isFinite(pt.x) || !isFinite(pt.y)) return;
+      const x = Math.max(20, Math.min(340, pt.x));
+      const y = Math.max(20, Math.min(300, pt.y));
+      joints[currentMode][key] = {
+        x: cur.x + (x - cur.x) * alpha,
+        y: cur.y + (y - cur.y) * alpha
+      };
+    }
+
+    function onPoseResults(res) {
+      if (!autoTrackEnabled) return;
+      const lm = res && res.poseLandmarks;
+      if (!lm || !lm.length) {
+        poseDetected = false;
+        setTrackStatus('⚠️ 未偵測到人體，請讓球員完整入鏡', 'warn');
+        return;
+      }
+      poseDetected = true;
+
+      const side = chooseSide(lm);
+      const m = POSE_IDX[side];
+      computeLiveAngles(lm, side);
+      if (currentMode === 'pitch') {
+        applyTracked('shoulder', lm[m.shoulder], 0.35);
+        applyTracked('elbow', lm[m.elbow], 0.45);
+        applyTracked('hand', lm[m.wrist], 0.5);
+        applyTracked('hip', lm[m.hip], 0.3);
+        applyTracked('frontKnee', lm[m.knee], 0.35);
+        applyTracked('frontFoot', lm[m.foot], 0.4);
+      } else {
+        applyTracked('shoulder', lm[m.shoulder], 0.35);
+        applyTracked('hip', lm[m.hip], 0.3);
+        applyTracked('frontKnee', lm[m.knee], 0.35);
+        applyTracked('frontFoot', lm[m.foot], 0.4);
+        const other = POSE_IDX[side === 'left' ? 'right' : 'left'];
+        applyTracked('backFoot', lm[other.foot], 0.4);
+        // 球棒末端沒有關鍵點：由肩 → 手腕方向外插近似
+        const sh = poseToSVG(lm[m.shoulder]);
+        const wr = poseToSVG(lm[m.wrist]);
+        if (sh && wr) {
+          const target = {
+            x: wr.x + (wr.x - sh.x) * 0.55,
+            y: wr.y + (wr.y - sh.y) * 0.55
+          };
+          const cur = joints.hit.batEnd;
+          joints.hit.batEnd = {
+            x: cur.x + (target.x - cur.x) * 0.45,
+            y: cur.y + (target.y - cur.y) * 0.45
+          };
+        }
+      }
+
+      const now = performance.now();
+      if (now - lastUIUpdate > 40) {
+        updateUI();
+        lastUIUpdate = now;
+      }
+      setTrackStatus('🤖 AI 追蹤中（' + sideLabel() + '／' + (side === 'left' ? '左側' : '右側') + '）', 'on');
+    }
+
+    // 初始化介面
+    renderSettings();
+    updateUI();
+    window.__baseballHudReady = true;
+
+    // 還原上次選擇的儲存資料夾
+    idbGetDir().then((handle) => {
+      if (handle) {
+        exportDirHandle = handle;
+        updateDirButton();
+        setSaveStatus(`💾 儲存資料夾：${handle.name}（按錄製時會請求寫入 permission）`, false);
+      }
+    });
+
+    // 開啟頁面時自動讀取 video-hud 資料夾內的預設影片。
+    // 本機 file:// 沿用原行為；網站版改讀 manifest.json，空清單時不發出任何請求（避免 404）。
+    window.addEventListener('load', () => {
+      setTimeout(async () => {
+        if (location.protocol === 'file:') {
+          loadFromVideoHud(true);
+          return;
+        }
+        try {
+          const res = await fetch('video-hud/manifest.json', { cache: 'no-store' });
+          if (!res.ok) return;
+          const list = await res.json();
+          if (Array.isArray(list) && list.length) {
+            document.getElementById('videoHudName').value = list[0];
+            loadFromVideoHud(true);
+          }
+        } catch (_) {
+          // 線上版未放置影片：安靜略過，由使用者自行載入本機影片
+        }
+      }, 200);
+    });
+  </script>
+
+</body>
+</html>

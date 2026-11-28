@@ -1,0 +1,197 @@
+---
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const toolUrl = `${base}hud/`;
+const previewUrl = `${base}preview.jpg`;
+---
+
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="generator" content={Astro.generator} />
+    <meta
+      name="description"
+      content="在瀏覽器裡分析投球與打擊影片：AI 關節追蹤、真實角度量測、紅黃綠動力鏈、三種輸出比例，並匯出可直接剪輯的 MP4。"
+    />
+    <link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
+    <title>棒球運動科學影片分析 HUD</title>
+  </head>
+  <body>
+    <header class="site-head">
+      <div class="wrap head-inner">
+        <a class="brand" href={base}>
+          <span class="brand-dot"></span>
+          SPORTS BIOMECHANICS LAB
+        </a>
+        <a class="head-link" href={toolUrl}>開啟工具 <span aria-hidden="true">↗</span></a>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero wrap">
+        <div class="hero-copy">
+          <p class="eyebrow">瀏覽器版 · 影片留在你的電腦</p>
+          <h1>把一段投球影片，<br />變成看得懂的動力鏈分析。</h1>
+          <p class="lede">
+            載入自己的影片，AI 跟著關節走，四條 KINEMATIC BAR 改用真實量到的角度。
+            調整到想呈現的瞬間，直接錄成可剪輯的 MP4。
+          </p>
+          <div class="actions">
+            <a class="btn-primary" href={toolUrl}>開啟分析工具 <span aria-hidden="true">→</span></a>
+            <a class="btn-quiet" href="#features">先看功能</a>
+          </div>
+          <p class="fineprint">建議桌面版 Chrome / Edge；需在 HTTPS 頁面使用資料夾自動存檔。</p>
+        </div>
+        <figure class="hero-shot">
+          <img src={previewUrl} alt="16:9 橫屏分析畫面：左側影片骨架、右側數據面板" />
+          <figcaption>16:9 橫屏模式 · 影片分析與數據面板同畫面</figcaption>
+        </figure>
+      </section>
+
+      <section class="features wrap" id="features">
+        <h2>工具裡有什麼</h2>
+        <div class="grid">
+          <article>
+            <span class="num">01</span>
+            <h3>三種輸出比例</h3>
+            <p>9:16 Reels、4:5 貼文、16:9 橫屏。載入橫向影片時會自動切到 16:9，也可隨時手動切換。</p>
+          </article>
+          <article>
+            <span class="num">02</span>
+            <h3>AI 關節追蹤</h3>
+            <p>MediaPipe Pose 模型隨網站提供，不連外部 CDN。開啟追蹤後，圓點跟著球員，BAR 顯示實測角度。</p>
+          </article>
+          <article>
+            <span class="num">03</span>
+            <h3>紅 / 黃 / 綠閾值</h3>
+            <p>數據卡與 KINEMATIC BAR 依數值變色。「起始值 → 目標值」可自行輸入，並顯示在畫面上。</p>
+          </article>
+          <article>
+            <span class="num">04</span>
+            <h3>影片不上傳</h3>
+            <p>影片只在本機瀏覽器解碼，本站不存放影片。請用自己的 MP4 / MOV，開啟時不會自動帶入別人的素材。</p>
+          </article>
+          <article>
+            <span class="num">05</span>
+            <h3>匯出 MP4</h3>
+            <p>三張數據卡、動力鏈 BAR、數值範圍與 CTA 都會進畫面。可選資料夾自動存成 AI_*.mp4，或直接下載。</p>
+          </article>
+          <article>
+            <span class="num">06</span>
+            <h3>原始碼可修改</h3>
+            <p>Astro 靜態站架在 GitHub。改完推上 main，GitHub Pages 會自動重新部署，網址不變。</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="steps wrap">
+        <h2>三個步驟</h2>
+        <ol>
+          <li><strong>載入影片</strong><span>按工具列上的載入按鈕，選本機的 MP4 / MOV。</span></li>
+          <li><strong>追蹤或對齊關節</strong><span>可啟用 AI 自動追蹤，或手動拖曳發光圓點對準肩、肘、髖、膝。</span></li>
+          <li><strong>錄製分析畫面</strong><span>調好滑桿位置，按錄製；完成後檔案存到你選的資料夾或下載區。</span></li>
+        </ol>
+        <p class="caveat">
+          量測邊界：球速、肩外旋最大角、肘力矩這三張卡仍是滑桿設定的示意值；單一 2D 影片無法可靠算出球速與關節力矩，髖肩分離則是 2D 投影近似。追蹤模式下的四條 BAR 才是真實關節角度。
+        </p>
+      </section>
+
+      <section class="final-cta wrap">
+        <div>
+          <h2>準備好分析下一支影片了？</h2>
+          <p>不用註冊、不用上傳影片。開啟工具就可以開始。</p>
+        </div>
+        <a class="btn-primary" href={toolUrl}>開啟分析工具 <span aria-hidden="true">→</span></a>
+      </section>
+    </main>
+
+    <footer class="wrap">
+      <span>SPORTS BIOMECHANICS LAB</span>
+      <span>Astro · GitHub Pages · 原始碼公開</span>
+    </footer>
+  </body>
+</html>
+
+<style>
+  :root {
+    --bg: #070b14;
+    --panel: #0d1524;
+    --line: rgba(0, 240, 255, 0.22);
+    --cyan: #00f0ff;
+    --muted: #94a3b8;
+    --text: #f8fafc;
+  }
+
+  * { box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+    line-height: 1.65;
+    background-image:
+      radial-gradient(circle at 80% -10%, rgba(0, 240, 255, 0.09), transparent 45%),
+      linear-gradient(rgba(0, 240, 255, 0.035) 1px, transparent 1px);
+    background-size: auto, 100% 80px;
+  }
+
+  .wrap { width: min(1120px, calc(100% - 48px)); margin-inline: auto; }
+
+  .site-head { border-bottom: 1px solid var(--line); }
+  .head-inner { display: flex; align-items: center; justify-content: space-between; min-height: 68px; }
+  .brand, .head-link { color: var(--text); text-decoration: none; font-size: 12px; font-weight: 800; letter-spacing: 1.4px; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; }
+  .brand-dot { width: 8px; height: 8px; border-radius: 50%; background: #00ff88; box-shadow: 0 0 10px #00ff88; }
+  .head-link { letter-spacing: 0.4px; color: var(--cyan); }
+
+  .hero { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: center; padding: 92px 0 80px; }
+  .eyebrow { color: var(--cyan); font-size: 12px; font-weight: 800; letter-spacing: 2px; margin: 0 0 20px; }
+  h1 { font-size: clamp(30px, 4vw, 48px); line-height: 1.28; margin: 0 0 22px; letter-spacing: -0.5px; }
+  .lede { color: #cbd5e1; font-size: 16px; margin: 0 0 32px; max-width: 520px; }
+  .actions { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+  .btn-primary {
+    display: inline-flex; align-items: center; gap: 12px;
+    background: var(--cyan); color: #04121a; text-decoration: none;
+    padding: 13px 22px; border-radius: 10px; font-weight: 800; font-size: 14px;
+  }
+  .btn-primary:hover { filter: brightness(1.08); }
+  .btn-quiet { color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 700; }
+  .btn-quiet:hover { color: var(--text); }
+  .fineprint { color: var(--muted); font-size: 12px; margin: 24px 0 0; }
+  .hero-shot { margin: 0; }
+  .hero-shot img { width: 100%; display: block; border-radius: 14px; border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(0,0,0,0.6); }
+  figcaption { color: var(--muted); font-size: 12px; margin-top: 12px; text-align: right; }
+
+  .features, .steps { padding: 28px 0 72px; }
+  h2 { font-size: 24px; margin: 0 0 28px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .grid article { background: var(--panel); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 24px; }
+  .num { color: var(--cyan); font-size: 12px; font-weight: 800; letter-spacing: 1px; }
+  h3 { font-size: 16px; margin: 12px 0 8px; }
+  .grid p { color: var(--muted); font-size: 14px; margin: 0; }
+
+  .steps ol { list-style: none; counter-reset: step; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; padding: 0; margin: 0; }
+  .steps li { counter-increment: step; border-top: 2px solid var(--cyan); padding-top: 16px; }
+  .steps li::before { content: "0" counter(step); display: block; color: var(--cyan); font-size: 12px; font-weight: 800; margin-bottom: 8px; }
+  .steps strong { display: block; font-size: 16px; margin-bottom: 4px; }
+  .steps span { color: var(--muted); font-size: 14px; }
+  .caveat { color: var(--muted); font-size: 13px; border-left: 2px solid var(--cyan); padding-left: 14px; margin: 32px 0 0; }
+
+  .final-cta {
+    display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 32px 36px; margin-bottom: 72px;
+  }
+  .final-cta h2 { margin-bottom: 4px; }
+  .final-cta p { color: var(--muted); margin: 0; font-size: 14px; }
+
+  footer { border-top: 1px solid var(--line); padding: 24px 0 40px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; color: var(--muted); font-size: 12px; }
+
+  @media (max-width: 860px) {
+    .hero { grid-template-columns: 1fr; gap: 40px; padding-top: 56px; }
+    .grid, .steps ol { grid-template-columns: 1fr; }
+  }
+</style>
