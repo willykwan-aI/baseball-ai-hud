@@ -1,0 +1,85 @@
+---
+import { getCollection } from 'astro:content';
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const posts = (await getCollection('blog')).sort(
+  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
+);
+
+const dateFmt = new Intl.DateTimeFormat('zh-Hant', { year: 'numeric', month: '2-digit', day: '2-digit' });
+---
+
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="generator" content={Astro.generator} />
+    <meta name="description" content="棒球動作分析的觀念、操作與量測邊界：從動力鏈時序到如何讀懂分析報告。" />
+    <link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
+    <title>文章 | 棒球運動科學影片分析 HUD</title>
+  </head>
+  <body>
+    <header class="site-head">
+      <div class="wrap head-inner">
+        <a class="brand" href={base}><span class="brand-dot"></span> SPORTS BIOMECHANICS LAB</a>
+        <nav class="head-nav">
+          <a href={`${base}blog/`}>文章</a>
+          <a href={`${base}report/`}>分析報告</a>
+          <a class="accent" href={`${base}hud/`}>開啟工具 ↗</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <p class="eyebrow">BLOG · 觀念與操作</p>
+      <h1>把動作分析這件事，寫清楚。</h1>
+      <p class="lede">這裡記錄量測原理、操作流程，以及單一影片分析的極限。文章都對應工具裡實際有的功能，不談做不到的數字。</p>
+
+      <ul class="posts">
+        {posts.map((post) => (
+          <li>
+            <a href={`${base}blog/${post.id}/`}>
+              <span class="date">{dateFmt.format(post.data.pubDate)}</span>
+              <h2>{post.data.title}</h2>
+              <p>{post.data.description}</p>
+              <span class="tags">{post.data.tags.map((tag) => `#${tag}`).join('  ')}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+
+      <p class="back"><a href={base}>← 回首頁</a></p>
+    </main>
+
+    <footer class="wrap"><span>SPORTS BIOMECHANICS LAB</span><span>Astro · GitHub Pages</span></footer>
+  </body>
+</html>
+
+<style>
+  :root { --bg: #070b14; --panel: #0d1524; --line: rgba(0,240,255,.22); --cyan: #00f0ff; --muted: #94a3b8; --text: #f8fafc; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif; line-height: 1.7; }
+  .wrap { width: min(980px, calc(100% - 48px)); margin-inline: auto; }
+  .site-head { border-bottom: 1px solid var(--line); }
+  .head-inner { display: flex; align-items: center; justify-content: space-between; min-height: 68px; gap: 24px; flex-wrap: wrap; }
+  .brand { color: var(--text); text-decoration: none; font-size: 12px; font-weight: 800; letter-spacing: 1.4px; display: inline-flex; align-items: center; gap: 10px; }
+  .brand-dot { width: 8px; height: 8px; border-radius: 50%; background: #00ff88; box-shadow: 0 0 10px #00ff88; }
+  .head-nav { display: flex; align-items: center; gap: 24px; }
+  .head-nav a { color: var(--muted); text-decoration: none; font-size: 13px; font-weight: 700; }
+  .head-nav a:hover, .head-nav .accent { color: var(--cyan); }
+  main { padding: 72px 0 64px; }
+  .eyebrow { color: var(--cyan); font-size: 12px; font-weight: 800; letter-spacing: 2px; margin: 0 0 16px; }
+  h1 { font-size: clamp(28px, 4vw, 42px); margin: 0 0 16px; }
+  .lede { color: #cbd5e1; max-width: 640px; margin: 0 0 48px; }
+  .posts { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
+  .posts a { display: block; background: var(--panel); border: 1px solid rgba(255,255,255,.1); border-radius: 12px; padding: 24px 28px; text-decoration: none; color: var(--text); }
+  .posts a:hover { border-color: var(--line); }
+  .date, .tags { color: var(--cyan); font-size: 12px; font-weight: 700; }
+  .posts h2 { font-size: 19px; margin: 8px 0; }
+  .posts p { color: var(--muted); font-size: 14px; margin: 0 0 12px; }
+  .tags { color: var(--muted); font-size: 11px; }
+  .back { margin-top: 40px; font-size: 14px; }
+  .back a { color: var(--cyan); text-decoration: none; }
+  footer { border-top: 1px solid var(--line); padding: 24px 0 40px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; color: var(--muted); font-size: 12px; }
+</style>

@@ -3,8 +3,12 @@
 棒球運動科學影片分析 HUD 的 Astro 靜態站，部署在 GitHub Pages。
 
 - 首頁：`src/pages/index.astro`（介紹頁）
+- 文章：`src/pages/blog/` + `src/content/blog/*.md`（Astro Content Collections）
 - 工具頁：`src/pages/hud/index.astro`（原本的單檔 HUD，功能完整保留）
+- 分析報告頁：`src/pages/report/index.astro`（讀取本機儲存的報告，可中英切換、匯入 JSON）
 - 離線模型：`public/hud/mediapipe/`（模型隨網站提供，不連外部 CDN）
+
+工具裡按「📋 產生分析報告」會依目前量測值列出動作問題與修正建議；報告可切換中文／英文，下載 HTML 或 JSON，並自動存到本機（最多 10 份）供報告頁檢視。影片不上傳。
 - 範例影片：**不放置在網站上**。訪客用自己的 MP4 / MOV；`public/hud/video-hud/` 保留空資料夾以維持原本路徑。
 
 ## 本機開發

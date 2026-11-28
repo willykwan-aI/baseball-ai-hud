@@ -9,7 +9,8 @@ const target = path.resolve(root, 'src/pages/hud/index.astro');
 
 const html = fs.readFileSync(source, 'utf8');
 const style = html.match(/<style>([\s\S]*?)<\/style>/);
-const body = html.match(/<body>([\s\S]*?)<\/body>/);
+// 用貪心匹配到檔案最後的 </body>，避免JS字串中的 </body> 造成提前截斷
+const body = html.match(/<body>([\s\S]*)<\/body>\s*<\/html>\s*$/);
 if (!style || !body) throw new Error('找不到 <style> 或 <body>');
 
 const bodyInner = body[1].replace(/<script>/g, '<script is:inline>');

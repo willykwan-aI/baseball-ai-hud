@@ -24,7 +24,11 @@ const previewUrl = `${base}preview.jpg`;
           <span class="brand-dot"></span>
           SPORTS BIOMECHANICS LAB
         </a>
-        <a class="head-link" href={toolUrl}>開啟工具 <span aria-hidden="true">↗</span></a>
+        <nav class="head-nav">
+          <a href={`${base}blog/`}>文章</a>
+          <a href={`${base}report/`}>分析報告</a>
+          <a class="accent" href={toolUrl}>開啟工具 <span aria-hidden="true">↗</span></a>
+        </nav>
       </div>
     </header>
 
@@ -143,10 +147,12 @@ const previewUrl = `${base}preview.jpg`;
 
   .site-head { border-bottom: 1px solid var(--line); }
   .head-inner { display: flex; align-items: center; justify-content: space-between; min-height: 68px; }
-  .brand, .head-link { color: var(--text); text-decoration: none; font-size: 12px; font-weight: 800; letter-spacing: 1.4px; }
+  .brand, .head-nav a { color: var(--text); text-decoration: none; font-size: 12px; font-weight: 800; letter-spacing: 1.4px; }
   .brand { display: inline-flex; align-items: center; gap: 10px; }
   .brand-dot { width: 8px; height: 8px; border-radius: 50%; background: #00ff88; box-shadow: 0 0 10px #00ff88; }
-  .head-link { letter-spacing: 0.4px; color: var(--cyan); }
+  .head-nav { display: flex; align-items: center; gap: 24px; letter-spacing: 0.4px; }
+  .head-nav a { color: var(--muted); }
+  .head-nav a:hover, .head-nav .accent { color: var(--cyan); }
 
   .hero { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: center; padding: 92px 0 80px; }
   .eyebrow { color: var(--cyan); font-size: 12px; font-weight: 800; letter-spacing: 2px; margin: 0 0 20px; }

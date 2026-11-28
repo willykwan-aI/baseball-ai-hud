@@ -750,6 +750,77 @@
       line-height: 1.5;
     }
 
+    /* ---------- 動作診斷報告彈窗 ---------- */
+    .report-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 999;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(2, 5, 10, 0.82);
+      backdrop-filter: blur(8px);
+    }
+
+    .report-overlay.open { display: flex; }
+
+    .report-modal {
+      width: min(760px, 100%);
+      max-height: 88vh;
+      overflow-y: auto;
+      background: #0b1220;
+      border: 1px solid rgba(0, 240, 255, 0.4);
+      border-radius: 16px;
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.85);
+    }
+
+    .report-head {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 20px 24px;
+      background: rgba(11, 18, 32, 0.97);
+      border-bottom: 1px solid rgba(0, 240, 255, 0.25);
+    }
+
+    .report-eyebrow { color: var(--cyan); font-size: 10px; font-weight: 800; letter-spacing: 1.6px; }
+    .report-head h2 { font-size: 20px; margin-top: 4px; }
+    .report-lang { display: inline-flex; gap: 4px; margin-top: 8px; }
+    .report-lang button { background: rgba(255,255,255,.08); color: var(--text-muted); border: 1px solid rgba(255,255,255,.16); border-radius: 999px; padding: 3px 12px; font-size: 11px; font-weight: 800; cursor: pointer; }
+    .report-lang button.active { background: var(--cyan); border-color: var(--cyan); color: #04121a; }
+    .report-close { background: none; border: none; color: var(--text-muted); font-size: 22px; cursor: pointer; line-height: 1; }
+    .report-body { padding: 20px 24px; }
+    .report-foot { display: flex; flex-wrap: wrap; gap: 8px; padding: 16px 24px 22px; border-top: 1px solid rgba(255,255,255,.1); }
+    .report-foot .btn { font-size: 11px; padding: 7px 12px; }
+
+    .rpt-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 12px; color: var(--text-muted); margin-bottom: 18px; }
+    .rpt-meta b { color: var(--text-main); }
+    .rpt-note { background: rgba(255,170,0,.1); border: 1px solid rgba(255,170,0,.35); border-radius: 10px; padding: 12px 14px; font-size: 12px; color: #ffcf70; line-height: 1.6; margin-bottom: 18px; }
+
+    .rpt-summary { display: flex; gap: 10px; margin-bottom: 20px; }
+    .rpt-summary div { flex: 1; text-align: center; border-radius: 10px; padding: 10px; background: rgba(255,255,255,.05); }
+    .rpt-summary strong { display: block; font-size: 22px; }
+    .rpt-summary span { font-size: 11px; color: var(--text-muted); }
+
+    .rpt-finding { border-radius: 10px; padding: 14px 16px; margin-bottom: 10px; border: 1px solid; }
+    .rpt-finding h3 { font-size: 14px; margin: 6px 0 8px; }
+    .rpt-finding p { font-size: 12px; line-height: 1.65; margin: 3px 0; color: var(--text-muted); }
+    .rpt-finding .rpt-fix { color: var(--text-main); }
+    .rpt-tag { font-size: 10px; font-weight: 800; letter-spacing: 1px; }
+    .rpt-high { border-color: rgba(255,59,92,.5); background: rgba(255,59,92,.08); }
+    .rpt-high .rpt-tag, .rpt-high h3 { color: #ff6b81; }
+    .rpt-medium { border-color: rgba(255,170,0,.5); background: rgba(255,170,0,.08); }
+    .rpt-medium .rpt-tag, .rpt-medium h3 { color: #ffaa00; }
+    .rpt-good { border-color: rgba(0,255,136,.5); background: rgba(0,255,136,.07); }
+    .rpt-good .rpt-tag, .rpt-good h3 { color: #00ff88; }
+    .rpt-info { border-color: rgba(0,240,255,.45); background: rgba(0,240,255,.07); }
+    .rpt-info .rpt-tag, .rpt-info h3 { color: var(--cyan); }
+
     canvas#exportCanvas {
       display: none;
     }
@@ -779,6 +850,7 @@
     <button type="button" class="btn" id="btnTrackSide" onclick="cycleTrackSide()" style="display:none;">👤 追蹤側：自動</button>
     <button type="button" class="btn" id="btnSettings" onclick="toggleSettings()">⚙️ 數值設定</button>
     <button type="button" class="btn" id="btnExportDir" onclick="chooseExportDirectory()">💾 設定儲存目錄（video-hud）</button>
+    <button type="button" class="btn" id="btnReport" onclick="openDiagnosticReport()">📋 產生分析報告</button>
     <button type="button" class="btn btn-export" id="btnExport" onclick="toggleRecording()">🔴 2. 錄製並下載 CapCut 素材</button>
   </div>
   <div class="save-status" id="saveStatus">💾 儲存位置：尚未設定（按「設定儲存目錄」選擇 video-hud）</div>
@@ -878,7 +950,31 @@
   <canvas id="exportCanvas"></canvas>
 
   <div class="hint-text">
-    💡 <b>操作提示：</b>影片放在 <b>video-hud</b> 資料夾會自動載入。先按<b>「💾 設定儲存目錄」</b>選擇同一資料夾（只需設定一次，之後會記住），錄製完成就會自動存入 <b>AI_棒球分析_日期.mp4</b>。按<b>「🤖 啟用 AI 自動追蹤」</b>讓圓點跟著球員關節移動，<b>模型已內建在 mediapipe/ 資料夾，完全不需連網</b>。追蹤中四條動力 BAR 會<b>改由真實關節角度即時量測</b>（顯示度數），關閉追蹤則退回滑桿模擬值。匯出的 MP4 會保留下方三張數據卡、動力 BAR、數值範圍與 CTA。
+    💡 <b>操作提示：</b>影片放在 <b>video-hud</b> 資料夾會自動載入。先按<b>「💾 設定儲存目錄」</b>選擇同一資料夾（只需設定一次，之後會記住），錄製完成就會自動存入 <b>AI_棒球分析_日期.mp4</b>。按<b>「🤖 啟用 AI 自動追蹤」</b>讓圓點跟著球員關節移動，<b>模型已內建在 mediapipe/ 資料夾，完全不需連網</b>。追蹤中四條動力 BAR 會<b>改由真實關節角度即時量測</b>（顯示度數），關閉追蹤則退回滑桿模擬值。匯出的 MP4 會保留下方三張數據卡、動力 BAR、數值範圍與 CTA。按<b>「📋 產生分析報告」</b>可檢視動作問題與修正建議，並下載 HTML / JSON 報告。
+  </div>
+
+  <!-- 動作診斷報告彈窗 -->
+  <div class="report-overlay" id="reportOverlay" onclick="if (event.target === this) closeDiagnosticReport();">
+    <div class="report-modal" role="dialog" aria-modal="true" aria-label="動作分析報告">
+      <div class="report-head">
+        <div>
+          <div class="report-eyebrow">SPORTS BIOMECHANICS LAB · DIAGNOSTIC REPORT</div>
+          <h2 id="reportTitle">動作分析報告</h2>
+          <div class="report-lang">
+            <button type="button" id="reportLangZh" class="active" onclick="setReportLang('zh')">中文</button>
+            <button type="button" id="reportLangEn" onclick="setReportLang('en')">EN</button>
+          </div>
+        </div>
+        <button type="button" class="report-close" onclick="closeDiagnosticReport()" aria-label="關閉報告">✕</button>
+      </div>
+      <div class="report-body" id="reportBody"></div>
+      <div class="report-foot">
+        <button type="button" class="btn" onclick="downloadReport('html')">💾 下載 HTML 報告</button>
+        <button type="button" class="btn" onclick="downloadReport('json')">📄 下載 JSON 資料</button>
+        <button type="button" class="btn" id="reportSiteLink" onclick="openReportPage()">🌐 開啟網站報告頁</button>
+        <button type="button" class="btn btn-export" onclick="closeDiagnosticReport()">關閉</button>
+      </div>
+    </div>
   </div>
 
   <!-- 容錯提示：若主程式因語法錯誤未載入，顯示可見警告（避免再次「按了沒反應」） -->
@@ -2669,6 +2765,306 @@ if (currentMode === 'pitch') {
         setSaveStatus(`💾 儲存資料夾：${handle.name}（按錄製時會請求寫入 permission）`, false);
       }
     });
+
+    // ---------- 動作診斷報告（本機產生，影片不上傳） ----------
+    const REPORT_STORAGE_KEY = 'baseballHudReports';
+    let currentReport = null;
+    let reportLang = 'zh'; // 'zh' 或 'en'，報告可切換中英文
+
+    function escapeHTML(value) {
+      return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[ch]);
+    }
+
+    function buildDiagnosticReport() {
+      const sliderVal = parseInt(document.getElementById('progressSlider').value, 10);
+      const t = sliderVal / 100;
+      const cfg = dataConfig[currentMode];
+      const bars = getBarsData(t);
+      const real = bars.some(b => b.real);
+      const angles = {};
+      const score = {};
+
+      BAR_KINDS.forEach((kind, i) => {
+        score[kind] = bars[i] ? bars[i].val : null;
+        if (bars[i] && bars[i].real && bars[i].deg != null) angles[kind] = Math.round(bars[i].deg);
+      });
+
+      const findings = [];
+      const modeLabel = currentMode === 'pitch' ? '投球' : '打擊';
+      const modeLabelEn = currentMode === 'pitch' ? 'pitching' : 'batting';
+      const add = (kind, level, title, evidence, fix, titleEn, evidenceEn, fixEn) =>
+        findings.push({ kind, level, title, evidence, fix, titleEn, evidenceEn, fixEn });
+      const ev = (kind, target, targetEn) => (real && angles[kind] != null)
+        ? `實測 ${angles[kind]}°（目標 ${target}）| Measured ${angles[kind]}° (target ${targetEn})`
+        : `滑桿模擬 ${score[kind]}%（目標 ${target}）| Simulated ${score[kind]}% (target ${targetEn})`;
+
+      if (score.knee != null) {
+        if (score.knee < 43) {
+          add('knee', 'high', '下肢蹬伸不足', ev('knee', '≥ 120°', '≥ 120°'), '先檢查前腳落地是否穩定，加入分腿墊步與單腳穩定練習，讓地面反作用力先傳上來。',
+            'Insufficient lower-body drive', 'Check lead-foot stability first. Add split-step and single-leg balance drills so force transfers from the ground up.');
+        } else if (score.knee < 74) {
+          add('knee', 'medium', '下肢蹬伸尚未完成', ev('knee', '≥ 140°', '≥ 140°'), '用 0.25x 慢放比對前腳落地到釋球的時間，確認膝蓋完成伸展後再讓手臂加速。',
+            'Lower-body extension incomplete', 'Use 0.25x slow motion to compare lead-foot landing and release; let the knee finish extending before the arm accelerates.');
+        } else {
+          add('knee', 'good', '下肢蹬伸到位', ev('knee', '≥ 140°', '≥ 140°'), '維持目前的落地節奏，並在不同球種上確認一致性。',
+            'Lower-body drive in range', 'Keep the landing rhythm and check consistency across pitch types.');
+        }
+      }
+
+      if (score.sep != null) {
+        if (score.sep < 33) {
+          add('sep', 'high', '髖肩分離不足（2D 投影近似）', ev('sep', '≥ 35°', '≥ 35°'), '先做閉鏈轉髖與「手臂留在後面」的練習，避免上半身過早跟著出手。',
+            'Hip–shoulder separation insufficient (2D approximation)', 'Try closed-chain hip rotation drills and keep the arm back; avoid firing the upper body early.');
+        } else if (score.sep < 58) {
+          add('sep', 'medium', '髖肩分離尚可', ev('sep', '≥ 35°', '≥ 35°'), '在最大分離的位置停幀，確認肩線落後於髖線，再銜接軀幹旋轉。',
+            'Hip–shoulder separation moderate', 'Pause at maximum separation and confirm the shoulders trail the hips before trunk rotation.');
+        } else {
+          add('sep', 'good', '髖肩分離良好（2D 近似）', ev('sep', '≥ 35°', '≥ 35°'), '此數值為畫面投影近似，建議搭配不同機位交叉觀察。',
+            'Hip–shoulder separation solid (2D approx.)', 'This is a projected 2D estimate; cross-check from another camera angle.');
+        }
+      }
+
+      if (score.trunk != null) {
+        if (score.trunk > 78) {
+          add('trunk', 'high', '軀幹過度前傾', ev('trunk', '8°–35°', '8°–35°'), '確認頭部與胸廓保持在旋轉軸上，避免身體過早倒向目標；先從站立姿勢與平衡練習調整。',
+            'Excessive trunk forward lean', 'Keep head and chest on the rotation axis; avoid falling toward the target early. Start with posture and balance drills.');
+        } else if (score.trunk > 55) {
+          add('trunk', 'medium', '軀幹前傾偏多', ev('trunk', '8°–35°', '8°–35°'), '比對前腳落地瞬間的頭部位置，讓上半身保持「騰空後再轉」的節奏。',
+            'Trunk lean slightly high', 'Compare head position at lead-foot landing and keep the upper body “floating before turning”.');
+        } else if (score.trunk < 18) {
+          add('trunk', 'medium', '軀幹過度挺直', ev('trunk', '8°–35°', '8°–35°'), '檢查是否用上半身硬撐而沒有轉髖，讓髖部先啟動帶動軀幹。',
+            'Trunk too upright', 'Check whether the upper body is forcing the action instead of rotating from the hips.');
+        } else {
+          add('trunk', 'good', '軀幹前傾在合理範圍', ev('trunk', '8°–35°', '8°–35°'), '維持目前軸心穩定，注意不同球種之間的差異。',
+            'Trunk lean in range', 'Maintain axis stability and watch for differences between pitch types.');
+        }
+      }
+
+      if (score.elbow != null) {
+        if (score.elbow < 57) {
+          add('elbow', 'high', '肘伸展不足', ev('elbow', '≥ 120°', '≥ 120°'), `${modeLabel}時手臂過早折彎會讓力量無法傳到手。先確認肩肘活動度，再用慢動作檢查手臂路徑與放球時機。`,
+            'Insufficient elbow extension', `${modeLabelEn} with a bent elbow leaks energy before the hand. Check shoulder/elbow mobility and review arm path in slow motion.`);
+        } else if (score.elbow < 79) {
+          add('elbow', 'medium', '肘伸展尚未完全', ev('elbow', '≥ 150°', '≥ 150°'), '保持手臂路徑穩定，避免用「推」的方式加速；可在釋球前停幀確認肘的角度。',
+            'Elbow not fully extended', 'Keep the arm path stable and avoid pushing. Pause just before release to check the elbow angle.');
+        } else {
+          add('elbow', 'good', '肘伸展到位', ev('elbow', '≥ 150°', '≥ 150°'), '維持釋球時機，並觀察連續球的穩定性。',
+            'Elbow extension in range', 'Keep release timing consistent across repeated throws or swings.');
+        }
+      }
+
+      if (score.elbow != null && score.knee != null && score.elbow > score.knee + 15) {
+        add('sequence', real ? 'high' : 'medium', '手臂可能領先於下肢', `肘 ${score.elbow}% vs 膝 ${score.knee}%`, '重新建立「先蹬地、再轉髖、最後出手」的順序；可用 0.25x 慢放逐幀確認三個事件的先後。',
+          'Arm may lead the lower body', `Elbow ${score.elbow}% vs knee ${score.knee}%`, 'Rebuild the order: plant → rotate hips → release. Step through each event at 0.25x.');
+      }
+
+      if (!real) {
+        findings.unshift({
+          kind: 'source', level: 'info', title: '目前是滑桿模擬，不是影片實測',
+          evidence: '未開啟 AI 追蹤，或該幀沒有偵測到人體',
+          fix: '請載入影片並按「啟用 AI 自動追蹤」；當狀態顯示 📐 AI 即時量測時再產生報告，結論才有依據。',
+          titleEn: 'Slider simulation, not a video measurement',
+          evidenceEn: 'AI tracking is off, or no person was detected in this frame',
+          fixEn: 'Load a video and enable AI tracking. Generate the report only when the status shows 📐 AI measurement.'
+        });
+      }
+
+      findings.push({
+        kind: 'limit', level: 'info', title: '量測邊界',
+        evidence: '球速、肩外旋最大角、肘力矩三張卡為示意值；髖肩分離為 2D 投影近似',
+        fix: '單一 2D 影片無法量測球速與關節力矩。需要更精確的評估時，請搭配雷達、力量板或三維動作捕捉。',
+        titleEn: 'Measurement limits',
+        evidenceEn: 'Ball speed, max shoulder external rotation and elbow torque are illustrative; hip–shoulder separation is a 2D projection',
+        fixEn: 'A single 2D video cannot measure ball speed or joint torque. Use radar, force plates or 3D motion capture for a precise assessment.'
+      });
+
+      const summary = {
+        high: findings.filter(f => f.level === 'high').length,
+        medium: findings.filter(f => f.level === 'medium').length,
+        good: findings.filter(f => f.level === 'good').length
+      };
+
+      return {
+        version: 1,
+        generatedAt: new Date().toISOString(),
+        mode: currentMode,
+        modeLabel,
+        ratio: currentRatio,
+        source: real ? 'ai' : 'simulation',
+        video: videoSourceLabel || null,
+        slider: sliderVal,
+        range: `${cfg.m1.start} → ${cfg.m1.end}${cfg.m1.unit}`,
+        angles,
+        bars: bars.map(b => ({ name: b.name, val: b.val, deg: b.deg, real: b.real })),
+        metrics: [1, 2, 3].map(n => ({
+          label: document.getElementById(`m${n}Label`).textContent,
+          val: document.getElementById(`m${n}Val`).textContent
+        })),
+        findings,
+        summary
+      };
+    }
+
+    function reportHTML(r, lang) {
+      const esc = escapeHTML;
+      const en = (lang || reportLang) === 'en';
+      const suffix = en ? 'En' : '';
+      const levelName = en
+        ? { high: 'Needs fix', medium: 'Watch', good: 'On target', info: 'Note' }
+        : { high: '需修正', medium: '留意', good: '已達標', info: '說明' };
+      const meta = en ? [
+        ['Mode', r.mode === 'pitch' ? 'Pitching' : 'Batting'],
+        ['Video', r.video || 'Not loaded'],
+        ['Ratio', r.ratio],
+        ['Data source', r.source === 'ai' ? '📐 AI measurement' : '🎮 Slider simulation'],
+        ['Slider', `${r.slider}%`],
+        ['Generated', new Date(r.generatedAt).toLocaleString('en-US')]
+      ] : [
+        ['分析模式', r.modeLabel],
+        ['影片', r.video || '未載入'],
+        ['輸出比例', r.ratio],
+        ['量測來源', r.source === 'ai' ? '📐 AI 即時量測' : '🎮 滑桿模擬'],
+        ['滑桿位置', `${r.slider}%`],
+        ['產生時間', new Date(r.generatedAt).toLocaleString('zh-Hant')]
+      ];
+      const barNameEn = { '下肢蹬地': 'Lower-body drive', '骨盆旋轉': 'Hip rotation', '軀幹帶動': 'Trunk rotation', '手臂鞭打': 'Arm whip', '髖肩分離': 'Hip–shoulder separation', '肘伸展': 'Elbow extension', '膝伸展': 'Knee extension' };
+      const angleLine = r.bars.map(b => {
+        const name = en ? (barNameEn[b.name] || b.name) : b.name;
+        return b.real && b.deg != null ? `${name} ${b.deg}°` : `${name} ${b.val}%`;
+      }).join(' · ');
+      const noteLabel = en ? 'Angles & scores: ' : '角度與分數：';
+      const evLabel = en ? 'Evidence: ' : '依據：';
+      const fixLabel = en ? 'How to fix: ' : '修正建議：';
+
+      const findings = r.findings.map(f => `
+        <div class="rpt-finding rpt-${esc(f.level)}">
+          <div class="rpt-tag">${esc(levelName[f.level] || f.level)}</div>
+          <h3>${esc(f[`title${suffix}`] || f.title)}</h3>
+          <p>${esc(evLabel)}${esc(f[`evidence${suffix}`] || f.evidence)}</p>
+          <p class="rpt-fix">${esc(fixLabel)}${esc(f[`fix${suffix}`] || f.fix)}</p>
+        </div>`).join('');
+
+      const labels = en ? ['Needs fix', 'Watch', 'On target'] : ['需修正', '留意', '已達標'];
+      return `
+        <div class="rpt-meta">${meta.map(([k, v]) => `<span>${esc(k)}：${en ? ' ' : ''}<b>${esc(v)}</b></span>`).join('')}</div>
+        <div class="rpt-note">${esc(noteLabel)}${esc(angleLine)}</div>
+        <div class="rpt-summary">
+          <div><strong style="color:#ff6b81">${r.summary.high}</strong><span>${labels[0]}</span></div>
+          <div><strong style="color:#ffaa00">${r.summary.medium}</strong><span>${labels[1]}</span></div>
+          <div><strong style="color:#00ff88">${r.summary.good}</strong><span>${labels[2]}</span></div>
+        </div>
+        ${findings}`;
+    }
+
+    function reportStandaloneHTML(r, lang) {
+      const en = (lang || reportLang) === 'en';
+      const mode = en ? (r.mode === 'pitch' ? 'Pitching' : 'Batting') : r.modeLabel;
+      const dateStr = new Date(r.generatedAt).toLocaleDateString(en ? 'en-US' : 'zh-Hant');
+      const title = en ? `${mode} Motion Analysis Report · ${dateStr}` : `${mode}動作分析報告 · ${dateStr}`;
+      return `<!doctype html><html lang="${en ? 'en' : 'zh-Hant'}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHTML(title)}</title><style>
+        body{margin:0;background:#070b14;color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC",sans-serif;line-height:1.7}
+        .card{max-width:760px;margin:40px auto;padding:28px;background:#0b1220;border:1px solid rgba(0,240,255,.35);border-radius:14px}
+        h1{font-size:22px;margin:0 0 20px}.rpt-meta{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:12px;color:#94a3b8;margin-bottom:18px}
+        .rpt-meta b{color:#f8fafc}.rpt-note{background:rgba(255,170,0,.1);border:1px solid rgba(255,170,0,.35);border-radius:10px;padding:12px 14px;font-size:12px;color:#ffcf70;margin-bottom:18px}
+        .rpt-summary{display:flex;gap:10px;margin-bottom:20px}.rpt-summary div{flex:1;text-align:center;background:rgba(255,255,255,.05);border-radius:10px;padding:10px}
+        .rpt-summary strong{display:block;font-size:22px}.rpt-summary span{font-size:11px;color:#94a3b8}
+        .rpt-finding{border-radius:10px;padding:14px 16px;margin-bottom:10px;border:1px solid}.rpt-finding h3{font-size:14px;margin:6px 0 8px}
+        .rpt-finding p{font-size:12px;line-height:1.65;margin:3px 0;color:#94a3b8}.rpt-finding .rpt-fix{color:#f8fafc}
+        .rpt-tag{font-size:10px;font-weight:800;letter-spacing:1px}
+        .rpt-high{border-color:rgba(255,59,92,.5);background:rgba(255,59,92,.08)}.rpt-high .rpt-tag,.rpt-high h3{color:#ff6b81}
+        .rpt-medium{border-color:rgba(255,170,0,.5);background:rgba(255,170,0,.08)}.rpt-medium .rpt-tag,.rpt-medium h3{color:#ffaa00}
+        .rpt-good{border-color:rgba(0,255,136,.5);background:rgba(0,255,136,.07)}.rpt-good .rpt-tag,.rpt-good h3{color:#00ff88}
+        .rpt-info{border-color:rgba(0,240,255,.45);background:rgba(0,240,255,.07)}.rpt-info .rpt-tag,.rpt-info h3{color:#00f0ff}
+      </style></head><body><div class="card"><h1>${escapeHTML(title)}</h1>${reportHTML(r, lang)}</div></body></html>`;
+    }
+
+    function reportSaveToStorage(r) {
+      try {
+        const raw = JSON.parse(localStorage.getItem(REPORT_STORAGE_KEY) || '[]');
+        const list = Array.isArray(raw) ? raw : [];
+        list.unshift(r);
+        localStorage.setItem(REPORT_STORAGE_KEY, JSON.stringify(list.slice(0, 10)));
+      } catch (_) {
+        // 隱私模式或儲存空間不足時，仍可當次下載報告
+      }
+    }
+
+    function reportStamp() {
+      const d = new Date();
+      const p = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`;
+    }
+
+    function updateReportTitle() {
+      if (!currentReport) return;
+      const en = reportLang === 'en';
+      const mode = en ? (currentReport.mode === 'pitch' ? 'Pitching' : 'Batting') : currentReport.modeLabel;
+      document.getElementById('reportTitle').textContent = en
+        ? `${mode} Motion Analysis Report`
+        : `${mode}動作分析報告`;
+    }
+
+    function setReportLang(lang) {
+      reportLang = lang === 'en' ? 'en' : 'zh';
+      document.getElementById('reportLangZh').classList.toggle('active', reportLang === 'zh');
+      document.getElementById('reportLangEn').classList.toggle('active', reportLang === 'en');
+      if (currentReport) {
+        updateReportTitle();
+        document.getElementById('reportBody').innerHTML = reportHTML(currentReport, reportLang);
+      }
+    }
+
+    function openDiagnosticReport() {
+      if (!video.src || video.readyState < 2) {
+        alert('請先載入影片，再產生分析報告。');
+        return;
+      }
+      currentReport = buildDiagnosticReport();
+      reportSaveToStorage(currentReport);
+      setReportLang(reportLang);
+      document.getElementById('reportSiteLink').style.display = location.protocol === 'file:' ? 'none' : '';
+      document.getElementById('reportOverlay').classList.add('open');
+    }
+
+    function closeDiagnosticReport() {
+      document.getElementById('reportOverlay').classList.remove('open');
+    }
+
+    function downloadReport(format) {
+      if (!currentReport) return;
+      const stamp = reportStamp();
+      if (format === 'json') {
+        const blob = new Blob([JSON.stringify(currentReport, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = reportLang === 'en' ? `AI_Motion_Report_${stamp}.json` : `AI_動作分析_${stamp}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+      } else {
+        const blob = new Blob([reportStandaloneHTML(currentReport, reportLang)], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = reportLang === 'en' ? `AI_Motion_Report_${stamp}.html` : `AI_動作分析_${stamp}.html`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+      }
+    }
+
+    function openReportPage() {
+      if (location.protocol === 'file:') {
+        alert('報告頁在網站版提供；本機版請下載 HTML / JSON 報告。');
+        return;
+      }
+      window.open(new URL('../report/', location.href).href, '_blank');
+    }
 
     // 開啟頁面時自動讀取 video-hud 資料夾內的預設影片。
     // 本機 file:// 沿用原行為；網站版改讀 manifest.json，空清單時不發出任何請求（避免 404）。

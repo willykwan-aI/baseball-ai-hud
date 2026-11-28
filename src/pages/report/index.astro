@@ -1,0 +1,289 @@
+---
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+---
+
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="generator" content={Astro.generator} />
+    <meta name="description" content="檢視本機產生的棒球投球／打擊動作分析報告：問題清單、量測依據與修正建議。" />
+    <link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
+    <title>分析報告 | 棒球運動科學影片分析 HUD</title>
+  </head>
+  <body>
+    <header class="site-head">
+      <div class="wrap head-inner">
+        <a class="brand" href={base}><span class="brand-dot"></span> SPORTS BIOMECHANICS LAB</a>
+        <nav class="head-nav">
+          <a href={`${base}blog/`}>文章</a>
+          <a href={`${base}report/`}>分析報告</a>
+          <a class="accent" href={`${base}hud/`}>開啟工具 ↗</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <p class="eyebrow">DIAGNOSTIC REPORT · 本機保存</p>
+      <h1>動作分析報告</h1>
+      <p class="lede">這裡顯示你在分析工具裡產生的報告。影片與報告都留在這台裝置，不會上傳；最多保存最近 10 份。</p>
+
+      <div class="tool-row">
+        <a class="btn" href={`${base}hud/`}>到工具產生新報告 →</a>
+        <label class="btn ghost">匯入 JSON 報告<input type="file" id="importInput" accept="application/json,.json" hidden /></label>
+        <button type="button" class="btn ghost" id="clearAll">清空全部</button>
+        <div class="lang-toggle">
+          <button type="button" id="langZh" class="active" data-lang="zh">中文</button>
+          <button type="button" id="langEn" data-lang="en">EN</button>
+        </div>
+      </div>
+
+      <div id="emptyState" class="empty" hidden>
+        <h2>還沒有報告</h2>
+        <p>先到工具頁載入影片、開啟 AI 追蹤，停在想分析的畫面後按「產生分析報告」。</p>
+      </div>
+
+      <div id="reportList"></div>
+    </main>
+
+    <footer class="wrap"><span>SPORTS BIOMECHANICS LAB</span><span>報告只存在本機瀏覽器</span></footer>
+
+    <script>
+      const KEY = 'baseballHudReports';
+      const listEl = document.getElementById('reportList');
+      const emptyEl = document.getElementById('emptyState');
+      const importInput = document.getElementById('importInput') as HTMLInputElement;
+      const clearAll = document.getElementById('clearAll') as HTMLButtonElement;
+      let lang: 'zh' | 'en' = 'zh';
+
+      let reports: any[] = [];
+      try {
+        const raw = JSON.parse(localStorage.getItem(KEY) || '[]');
+        reports = Array.isArray(raw) ? raw : [];
+      } catch { reports = []; }
+
+      const esc = (v: any) => String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      } as Record<string, string>)[ch]);
+
+      const fmt = (iso: any) => {
+        try { return new Date(iso).toLocaleString(lang === 'en' ? 'en-US' : 'zh-Hant'); } catch { return String(iso || ''); }
+      };
+
+      function levelName(level: string) {
+        const map: Record<string, string> = lang === 'en'
+          ? { high: 'Needs fix', medium: 'Watch', good: 'On target', info: 'Note' }
+          : { high: '需修正', medium: '留意', good: '已達標', info: '說明' };
+        return map[level] || level;
+      }
+
+      function findingsHTML(r: any) {
+        const finds = Array.isArray(r.findings) ? r.findings : [];
+        const sfx = lang === 'en' ? 'En' : '';
+        const evLabel = lang === 'en' ? 'Evidence: ' : '依據：';
+        const fixLabel = lang === 'en' ? 'How to fix: ' : '修正建議：';
+        return finds.map((f: any) => `
+          <div class="finding ${esc(f.level)}">
+            <span class="tag">${esc(levelName(f.level))}</span>
+            <h4>${esc(f[`title${sfx}`] || f.title)}</h4>
+            <p>${esc(evLabel)}${esc(f[`evidence${sfx}`] || f.evidence)}</p>
+            <p class="fix">${esc(fixLabel)}${esc(f[`fix${sfx}`] || f.fix)}</p>
+          </div>`).join('');
+      }
+
+      function metaHTML(r: any) {
+        const bars = Array.isArray(r.bars) ? r.bars : [];
+        const barNameEn: Record<string, string> = {
+          '下肢蹬地': 'Lower-body drive', '骨盆旋轉': 'Hip rotation', '軀幹帶動': 'Trunk rotation',
+          '手臂鞭打': 'Arm whip', '髖肩分離': 'Hip–shoulder separation', '肘伸展': 'Elbow extension', '膝伸展': 'Knee extension'
+        };
+        const angleLine = bars.map((b: any) => {
+          const name = lang === 'en' ? (barNameEn[b.name] || b.name) : b.name;
+          return b && b.real && b.deg != null ? `${name} ${b.deg}°` : `${name} ${b.val}%`;
+        }).join(' · ');
+        const noteLabel = lang === 'en' ? 'Angles & scores: ' : '角度與分數：';
+        const meta = lang === 'en'
+          ? [
+              ['Mode', r.mode === 'pitch' ? 'Pitching' : 'Batting'],
+              ['Source', r.source === 'ai' ? '📐 AI measurement' : '🎮 Slider simulation'],
+              ['Video', r.video || 'Not loaded'],
+              ['Ratio', r.ratio],
+              ['Generated', fmt(r.generatedAt)]
+            ]
+          : [
+              ['模式', r.modeLabel || (r.mode === 'hit' ? '打擊' : '投球')],
+              ['來源', r.source === 'ai' ? '📐 AI 即時量測' : '🎮 滑桿模擬'],
+              ['影片', r.video || '未載入'],
+              ['比例', r.ratio],
+              ['時間', fmt(r.generatedAt)]
+            ];
+        return `
+          <div class="meta">${meta.map(([k, v]) => `<span>${esc(k)}：${lang === 'en' ? ' ' : ''}<b>${esc(v)}</b></span>`).join('')}</div>
+          <p class="note">${esc(noteLabel)}${esc(angleLine)}</p>`;
+      }
+
+      function standaloneHTML(r: any) {
+        const heading = lang === 'en' ? 'Motion Analysis Report' : '動作分析報告';
+        return `<!doctype html><html lang="${lang}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${heading}</title><style>
+          body{margin:0;background:#070b14;color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC",sans-serif;line-height:1.7}
+          .card{max-width:760px;margin:40px auto;padding:28px;background:#0b1220;border:1px solid rgba(0,240,255,.35);border-radius:14px}
+          h1{font-size:22px}.meta{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:12px;color:#94a3b8;margin-bottom:16px}.meta b{color:#f8fafc}
+          .note{background:rgba(255,170,0,.1);border:1px solid rgba(255,170,0,.35);border-radius:10px;padding:12px;font-size:12px;color:#ffcf70}
+          .finding{border-radius:10px;padding:14px 16px;margin-bottom:10px;border:1px solid}.finding h4{font-size:14px;margin:6px 0}
+          .finding p{font-size:12px;color:#94a3b8;margin:3px 0}.finding .fix{color:#f8fafc}.tag{font-size:10px;font-weight:800}
+          .high{border-color:rgba(255,59,92,.5);background:rgba(255,59,92,.08)}.high .tag,.high h4{color:#ff6b81}
+          .medium{border-color:rgba(255,170,0,.5);background:rgba(255,170,0,.08)}.medium .tag,.medium h4{color:#ffaa00}
+          .good{border-color:rgba(0,255,136,.5);background:rgba(0,255,136,.07)}.good .tag,.good h4{color:#00ff88}
+          .info{border-color:rgba(0,240,255,.45);background:rgba(0,240,255,.07)}.info .tag,.info h4{color:#00f0ff}
+        </style></head><body><div class="card"><h1>${heading}</h1>${metaHTML(r)}${findingsHTML(r)}</div></body></html>`;
+      }
+
+      function save() {
+        localStorage.setItem(KEY, JSON.stringify(reports.slice(0, 10)));
+      }
+
+      function download(text: string, name: string, mime: string) {
+        const url = URL.createObjectURL(new Blob([text], { type: mime }));
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+      }
+
+      function render() {
+        emptyEl.hidden = reports.length > 0;
+        listEl.innerHTML = reports.map((r, i) => {
+          const s = r.summary || {};
+          const mode = lang === 'en'
+            ? (r.mode === 'pitch' ? 'Pitching' : 'Batting') + ' analysis'
+            : (r.modeLabel || (r.mode === 'hit' ? '打擊' : '投球')) + '動作分析';
+          const counts = lang === 'en'
+            ? `Needs fix ${esc(s.high || 0)} · Watch ${esc(s.medium || 0)} · On target ${esc(s.good || 0)}`
+            : `需修正 ${esc(s.high || 0)} · 留意 ${esc(s.medium || 0)} · 已達標 ${esc(s.good || 0)}`;
+          const labels = lang === 'en'
+            ? ['Download HTML', 'Download JSON', 'Delete this report']
+            : ['下載 HTML', '下載 JSON', '刪除這份'];
+          return `
+            <details class="report" ${i === 0 ? 'open' : ''} data-index="${i}">
+              <summary>
+                <strong>${esc(mode)}</strong>
+                <span>${esc(fmt(r.generatedAt))}</span>
+                <span class="counts">${counts}</span>
+              </summary>
+              <div class="report-inner">
+                ${metaHTML(r)}
+                ${findingsHTML(r)}
+                <div class="actions">
+                  <button type="button" class="btn ghost" data-action="html" data-index="${i}">${labels[0]}</button>
+                  <button type="button" class="btn ghost" data-action="json" data-index="${i}">${labels[1]}</button>
+                  <button type="button" class="btn ghost" data-action="delete" data-index="${i}">${labels[2]}</button>
+                </div>
+              </div>
+            </details>`;
+        }).join('');
+      }
+
+      listEl.addEventListener('click', (e) => {
+        const btn = (e.target as HTMLElement).closest('button[data-action]') as HTMLButtonElement | null;
+        if (!btn) return;
+        const i = Number(btn.dataset.index);
+        const r = reports[i];
+        if (!r) return;
+        if (btn.dataset.action === 'html') download(standaloneHTML(r), `AI_動作分析_${i + 1}.html`, 'text/html;charset=utf-8');
+        if (btn.dataset.action === 'json') download(JSON.stringify(r, null, 2), `AI_動作分析_${i + 1}.json`, 'application/json');
+        if (btn.dataset.action === 'delete') {
+          reports.splice(i, 1);
+          save();
+          render();
+        }
+      });
+
+      importInput.addEventListener('change', async () => {
+        const file = importInput.files && importInput.files[0];
+        if (!file) return;
+        try {
+          const data = JSON.parse(await file.text());
+          const item = Array.isArray(data) ? data[0] : data;
+          if (!item || typeof item !== 'object' || !Array.isArray(item.findings)) throw new Error('格式不符');
+          reports.unshift(item);
+          save();
+          render();
+        } catch {
+          alert('無法匯入：請選擇由本工具下載的 JSON 報告。');
+        }
+        importInput.value = '';
+      });
+
+      clearAll.addEventListener('click', () => {
+        if (!reports.length || !confirm('確定清空本機保存的所有報告？')) return;
+        reports = [];
+        save();
+        render();
+      });
+
+      document.querySelectorAll<HTMLButtonElement>('.lang-toggle button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          lang = btn.dataset.lang === 'en' ? 'en' : 'zh';
+          document.getElementById('langZh')!.classList.toggle('active', lang === 'zh');
+          document.getElementById('langEn')!.classList.toggle('active', lang === 'en');
+          render();
+        });
+      });
+
+      render();
+    </script>
+
+    <style>
+      :root { --bg: #070b14; --panel: #0d1524; --line: rgba(0,240,255,.22); --cyan: #00f0ff; --muted: #94a3b8; --text: #f8fafc; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif; line-height: 1.7; }
+      .wrap { width: min(980px, calc(100% - 48px)); margin-inline: auto; }
+      .site-head { border-bottom: 1px solid var(--line); }
+      .head-inner { display: flex; align-items: center; justify-content: space-between; min-height: 68px; gap: 24px; flex-wrap: wrap; }
+      .brand { color: var(--text); text-decoration: none; font-size: 12px; font-weight: 800; letter-spacing: 1.4px; display: inline-flex; align-items: center; gap: 10px; }
+      .brand-dot { width: 8px; height: 8px; border-radius: 50%; background: #00ff88; box-shadow: 0 0 10px #00ff88; }
+      .head-nav { display: flex; align-items: center; gap: 24px; }
+      .head-nav a { color: var(--muted); text-decoration: none; font-size: 13px; font-weight: 700; }
+      .head-nav a:hover, .head-nav .accent { color: var(--cyan); }
+      main { padding: 72px 0 64px; }
+      .eyebrow { color: var(--cyan); font-size: 12px; font-weight: 800; letter-spacing: 2px; margin: 0 0 16px; }
+      h1 { font-size: clamp(28px, 4vw, 42px); margin: 0 0 16px; }
+      .lede { color: #cbd5e1; max-width: 640px; margin: 0 0 32px; }
+      .tool-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 32px; }
+      .lang-toggle { display: inline-flex; gap: 4px; }
+      .lang-toggle button { background: rgba(255,255,255,.07); color: var(--muted); border: 1px solid rgba(255,255,255,.18); border-radius: 999px; padding: 8px 16px; font-size: 12px; font-weight: 800; cursor: pointer; }
+      .lang-toggle button.active { background: var(--cyan); color: #04121a; border-color: var(--cyan); }
+      .btn { display: inline-flex; align-items: center; gap: 8px; background: var(--cyan); color: #04121a; text-decoration: none; border: none; border-radius: 10px; padding: 11px 18px; font-size: 13px; font-weight: 800; cursor: pointer; font-family: inherit; }
+      .btn.ghost { background: rgba(255,255,255,.07); color: var(--text); border: 1px solid rgba(255,255,255,.18); }
+      .empty { background: var(--panel); border: 1px dashed var(--line); border-radius: 12px; padding: 36px; text-align: center; }
+      .empty h2 { font-size: 18px; margin: 0 0 8px; }
+      .empty p { color: var(--muted); margin: 0; }
+      .report { background: var(--panel); border: 1px solid rgba(255,255,255,.1); border-radius: 12px; margin-bottom: 14px; overflow: hidden; }
+      .report summary { cursor: pointer; padding: 18px 22px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; list-style: none; }
+      .report summary::-webkit-details-marker { display: none; }
+      .report summary strong { font-size: 16px; }
+      .report summary span { color: var(--muted); font-size: 12px; }
+      .report summary .counts { margin-left: auto; color: var(--cyan); }
+      .report-inner { border-top: 1px solid rgba(255,255,255,.1); padding: 20px 22px; }
+      .meta { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12px; color: var(--muted); margin-bottom: 14px; }
+      .meta b { color: var(--text); }
+      .note { background: rgba(255,170,0,.1); border: 1px solid rgba(255,170,0,.35); border-radius: 10px; padding: 12px 14px; font-size: 12px; color: #ffcf70; margin: 0 0 18px; }
+      .finding { border-radius: 10px; padding: 14px 16px; margin-bottom: 10px; border: 1px solid; }
+      .finding h4 { font-size: 14px; margin: 6px 0 8px; }
+      .finding p { font-size: 12px; color: var(--muted); margin: 3px 0; }
+      .finding .fix { color: var(--text); }
+      .tag { font-size: 10px; font-weight: 800; letter-spacing: 1px; }
+      .high { border-color: rgba(255,59,92,.5); background: rgba(255,59,92,.08); } .high .tag, .high h4 { color: #ff6b81; }
+      .medium { border-color: rgba(255,170,0,.5); background: rgba(255,170,0,.08); } .medium .tag, .medium h4 { color: #ffaa00; }
+      .good { border-color: rgba(0,255,136,.5); background: rgba(0,255,136,.07); } .good .tag, .good h4 { color: #00ff88; }
+      .info { border-color: rgba(0,240,255,.45); background: rgba(0,240,255,.07); } .info .tag, .info h4 { color: var(--cyan); }
+      .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
+      .actions .btn { font-size: 11px; padding: 8px 12px; }
+      footer { border-top: 1px solid var(--line); padding: 24px 0 40px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; color: var(--muted); font-size: 12px; }
+    </style>
+  </body>
+</html>
