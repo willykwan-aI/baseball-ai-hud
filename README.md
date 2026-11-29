@@ -2,6 +2,8 @@
 
 棒球運動科學影片分析 HUD 的 Astro 靜態站，部署在 GitHub Pages。
 
+版面：16:9 橫屏可選 0.8×／1×／2× 縮放（預設 0.8×；字型維持固定視覺大小）；9:16 與 4:5 的數據面板在左側，與右側影片並排。
+
 - 首頁：`src/pages/index.astro`（介紹頁）
 - 文章：`src/pages/blog/` + `src/content/blog/*.md`（Astro Content Collections）
 - 工具頁：`src/pages/hud/index.astro`（原本的單檔 HUD，功能完整保留）

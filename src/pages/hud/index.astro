@@ -132,12 +132,12 @@
       height: 562px;
     }
 
-    /* ---------- 16:9 橫屏：數據改為右側面板 ---------- */
+    /* ---------- 16:9 橫屏：數據改為右側面板，縮放可調（預設 0.8×） ---------- */
     .stage-wrapper.ratio-16-9 {
       width: 720px;
       height: 405px;
-      /* 橫屏播放畫面放大 1 倍（整體 2×）， Internal 所有固定尺寸同步放大 */
-      zoom: 2;
+      --hud-scale: 0.8;
+      zoom: var(--hud-scale, 0.8);
     }
 
     .stage-wrapper.ratio-16-9 .hud-header {
@@ -281,14 +281,14 @@
       margin-top: 4px;
     }
 
-    /* 16:9 為 2× 顯示：文字宣告值減半，zoom 後視覺尺寸回到放大前的水準 */
-    .stage-wrapper.ratio-16-9 .brand-badge { font-size: 5px !important; }
-    .stage-wrapper.ratio-16-9 .hud-title { font-size: 9.5px !important; }
+    /* 16:9 縮放可調：字級乘以 1/縮放，讓視覺尺寸維持放大前的水準 */
+    .stage-wrapper.ratio-16-9 .brand-badge { font-size: calc(10px / var(--hud-scale)) !important; }
+    .stage-wrapper.ratio-16-9 .hud-title { font-size: calc(19px / var(--hud-scale)) !important; }
     .stage-wrapper.ratio-16-9 .status-pill,
-    .stage-wrapper.ratio-16-9 .rec-indicator { font-size: 5.5px !important; }
-    .stage-wrapper.ratio-16-9 .track-status { font-size: 5px !important; }
+    .stage-wrapper.ratio-16-9 .rec-indicator { font-size: calc(11px / var(--hud-scale)) !important; }
+    .stage-wrapper.ratio-16-9 .track-status { font-size: calc(10px / var(--hud-scale)) !important; }
     .stage-wrapper.ratio-16-9 .video-controls-bar,
-    .stage-wrapper.ratio-16-9 .vc-btn { font-size: 5px !important; }
+    .stage-wrapper.ratio-16-9 .vc-btn { font-size: calc(10px / var(--hud-scale)) !important; }
     .stage-wrapper.ratio-16-9 .metric-label,
     .stage-wrapper.ratio-16-9 .metric-delta,
     .stage-wrapper.ratio-16-9 .seq-header,
@@ -296,11 +296,96 @@
     .stage-wrapper.ratio-16-9 .range-caption,
     .stage-wrapper.ratio-16-9 .slider-labels,
     .stage-wrapper.ratio-16-9 .cta-caption,
-    .stage-wrapper.ratio-16-9 #seqSource { font-size: 4.5px !important; }
-    .stage-wrapper.ratio-16-9 .metric-value { font-size: 8px !important; }
-    .stage-wrapper.ratio-16-9 .upload-prompt-box > div:nth-child(1) { font-size: 15px !important; }
-    .stage-wrapper.ratio-16-9 .upload-prompt-box > div:nth-child(2) { font-size: 7px !important; }
-    .stage-wrapper.ratio-16-9 .upload-prompt-box > div:nth-child(3) { font-size: 5.5px !important; }
+    .stage-wrapper.ratio-16-9 #seqSource { font-size: calc(9px / var(--hud-scale)) !important; }
+    .stage-wrapper.ratio-16-9 .metric-value { font-size: calc(16px / var(--hud-scale)) !important; }
+    .stage-wrapper.ratio-16-9 .upload-prompt-box > div:nth-child(1) { font-size: calc(15px / var(--hud-scale)) !important; }
+    .stage-wrapper.ratio-16-9 .upload-prompt-box > div:nth-child(2) { font-size: calc(7px / var(--hud-scale)) !important; }
+    .stage-wrapper.ratio-16-9 .upload-prompt-box > div:nth-child(3) { font-size: calc(5.5px / var(--hud-scale)) !important; }
+
+    /* ---------- 9:16 / 4:5：數據面板移到左側，影片在右側並排 ---------- */
+    .stage-wrapper.ratio-9-16 {
+      width: 660px;
+      height: 720px;
+    }
+
+    .stage-wrapper.panel-left.ratio-4-5 {
+      width: 700px;
+      height: 562px;
+    }
+
+    .stage-wrapper.panel-left {
+      flex-direction: row;
+    }
+
+    .stage-wrapper.panel-left .hud-header {
+      position: absolute;
+      left: 250px;
+      right: 0;
+      top: 0;
+      padding: 16px 18px 8px;
+    }
+
+    .stage-wrapper.panel-left .biomech-viewport {
+      position: absolute;
+      left: 250px;
+      right: 0;
+      top: 0;
+      bottom: 0;
+      width: auto;
+    }
+
+    .stage-wrapper.panel-left .video-layer,
+    .stage-wrapper.panel-left .vignette-overlay {
+      left: 250px;
+    }
+
+    .stage-wrapper.panel-left .bottom-hud-stack {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 250px;
+      z-index: 30;
+      justify-content: flex-start;
+      gap: 6px;
+      padding: 8px 10px;
+      overflow-y: auto;
+      background: rgba(7, 11, 20, 0.9);
+      border-right: 1px solid rgba(0, 240, 255, 0.35);
+      backdrop-filter: blur(10px);
+    }
+
+    .stage-wrapper.panel-left .track-status,
+    .stage-wrapper.panel-left .rec-indicator {
+      left: calc(250px + (100% - 250px) / 2);
+    }
+
+    .stage-wrapper.panel-left .track-status { top: 74px; }
+
+    .stage-wrapper.panel-left .rec-indicator {
+      top: auto;
+      bottom: 12px;
+      transform: none;
+    }
+
+    .stage-wrapper.panel-left .metrics-grid { grid-template-columns: 1fr; gap: 5px; }
+    .stage-wrapper.panel-left .metric-card { padding: 4px 8px; }
+    .stage-wrapper.panel-left .metric-label,
+    .stage-wrapper.panel-left .metric-delta { font-size: 9px; margin: 0; }
+    .stage-wrapper.panel-left .metric-value { font-size: 16px; }
+    .stage-wrapper.panel-left .sequence-panel { padding: 7px 9px; }
+    .stage-wrapper.panel-left .seq-header { font-size: 9px; margin-bottom: 4px; flex-wrap: wrap; row-gap: 2px; }
+    .stage-wrapper.panel-left .seq-bars { gap: 3px; }
+    .stage-wrapper.panel-left .seq-row { font-size: 9px; gap: 6px; }
+    .stage-wrapper.panel-left .seq-name { width: 50px; }
+    .stage-wrapper.panel-left .seq-val { width: 34px; }
+    .stage-wrapper.panel-left .range-caption { font-size: 9px; margin-bottom: 3px; }
+    .stage-wrapper.panel-left .slider-labels { font-size: 9px; margin-bottom: 4px; }
+    .stage-wrapper.panel-left .cta-caption { font-size: 9px; padding: 4px; margin-top: 4px; }
+    .stage-wrapper.panel-left .video-controls-bar { flex-wrap: wrap; font-size: 10px; padding: 5px 7px; gap: 5px; }
+    .stage-wrapper.panel-left .video-scrubber { min-width: 50px; }
+    .stage-wrapper.panel-left .volume-slider { width: 42px; flex-basis: 42px; }
+    .stage-wrapper.panel-left .vc-btn { font-size: 10px; padding: 3px 6px; }
 
     .stage-wrapper.drag-over {
       border: 2px dashed #00ff88;
@@ -975,6 +1060,9 @@
     <button type="button" class="btn active" id="btn916" onclick="setRatio('9-16')">📱 9:16 Reels</button>
     <button type="button" class="btn" id="btn45" onclick="setRatio('4-5')">🖼️ 4:5 貼文</button>
     <button type="button" class="btn" id="btn169" onclick="setRatio('16-9')">🖥️ 16:9 橫屏</button>
+    <button type="button" class="btn active" id="scale08" onclick="setHudScale(0.8)">🔍 0.8×</button>
+    <button type="button" class="btn" id="scale10" onclick="setHudScale(1)">1×</button>
+    <button type="button" class="btn" id="scale20" onclick="setHudScale(2)">2×</button>
     <button type="button" class="btn" id="btnResetJoints" onclick="resetCurrentJoints()">↺ 重設關節</button>
     <button type="button" class="btn" id="btnTrack" onclick="toggleAutoTrack()">🤖 啟用 AI 自動追蹤</button>
     <button type="button" class="btn" id="btnTrackSide" onclick="cycleTrackSide()" style="display:none;">👤 追蹤側：自動</button>
@@ -1129,7 +1217,7 @@
   <canvas id="exportCanvas"></canvas>
 
   <div class="hint-text">
-    💡 <b>操作提示：</b>影片放在 <b>video-hud</b> 資料夾會自動載入。先按<b>「💾 設定儲存目錄」</b>選擇同一資料夾（只需設定一次，之後會記住），錄製完成就會自動存入 <b>AI_棒球分析_日期.mp4</b>。按<b>「🤖 啟用 AI 自動追蹤」</b>讓圓點跟著球員關節移動，<b>模型已內建在 mediapipe/ 資料夾，完全不需連網</b>。追蹤中四條動力 BAR 會<b>改由真實關節角度即時量測</b>（顯示度數），關閉追蹤則退回滑桿模擬值。匯出的 MP4 會保留下方三張數據卡、動力 BAR、數值範圍與 CTA。按<b>「📋 產生分析報告」</b>可檢視動作問題與修正建議，並下載 HTML / JSON 報告。工具列下方可切換<b>分析引擎</b>：「相位＋DTW」需先記錄參考與目標兩段動作再比較，完成後會<b>並排顯示兩支影片並同步播放</b>，下方附上文字分析；Biomech Emcee／icSPORTS／KIPS 三項為方法說明與外部連結，<b>尚未整合</b>。<b>影片聲音會保留</b>：播放列可調音量／靜音，匯出的 MP4 會混入原影片聲音；若瀏覽器擋下自動播放，按播放列上的 <b>🔇</b> 即可開聲音。<b>16:9 橫屏畫面為 2× 放大顯示</b>，匯出解析度也同步提高。
+    💡 <b>操作提示：</b>影片放在 <b>video-hud</b> 資料夾會自動載入。先按<b>「💾 設定儲存目錄」</b>選擇同一資料夾（只需設定一次，之後會記住），錄製完成就會自動存入 <b>AI_棒球分析_日期.mp4</b>。按<b>「🤖 啟用 AI 自動追蹤」</b>讓圓點跟著球員關節移動，<b>模型已內建在 mediapipe/ 資料夾，完全不需連網</b>。追蹤中四條動力 BAR 會<b>改由真實關節角度即時量測</b>（顯示度數），關閉追蹤則退回滑桿模擬值。匯出的 MP4 會保留下方三張數據卡、動力 BAR、數值範圍與 CTA。按<b>「📋 產生分析報告」</b>可檢視動作問題與修正建議，並下載 HTML / JSON 報告。工具列下方可切換<b>分析引擎</b>：「相位＋DTW」需先記錄參考與目標兩段動作再比較，完成後會<b>並排顯示兩支影片並同步播放</b>，下方附上文字分析；Biomech Emcee／icSPORTS／KIPS 三項為方法說明與外部連結，<b>尚未整合</b>。<b>影片聲音會保留</b>：播放列可調音量／靜音，匯出的 MP4 會混入原影片聲音；若瀏覽器擋下自動播放，按播放列上的 <b>🔇</b> 即可開聲音。<b>16:9 橫屏可用 0.8×／1×／2× 縮放</b>（預設 0.8×，匯出解析度同步調整）；<b>9:16 與 4:5 的數據面板已移到左側</b>，與右側影片並排，不再擋住畫面。
   </div>
 
   <!-- 相位＋DTW 並排比較彈窗 -->
@@ -1451,11 +1539,26 @@
       updateUI();
     }
 
+    let hudScale = 0.8; // 16:9 橫屏顯示縮放（0.8 / 1 / 2）
+
+    function setHudScale(scale) {
+      if (isRecording) return alert('錄製進行中，請先停止錄製再調整縮放。');
+      hudScale = Number(scale) || 1;
+      stage.style.setProperty('--hud-scale', String(hudScale));
+      stage.style.zoom = currentRatio === '16-9' ? String(hudScale) : '1';
+      ['scale08', 'scale10', 'scale20'].forEach((id, i) => {
+        document.getElementById(id).classList.toggle('active', [0.8, 1, 2][i] === hudScale);
+      });
+    }
+
     function applyRatio(ratio) {
       if (isRecording) return;
       currentRatio = ratio;
+      stage.classList.toggle('ratio-9-16', ratio === '9-16');
       stage.classList.toggle('ratio-4-5', ratio === '4-5');
       stage.classList.toggle('ratio-16-9', ratio === '16-9');
+      stage.classList.toggle('panel-left', ratio !== '16-9');
+      stage.style.zoom = ratio === '16-9' ? String(hudScale) : '1';
       document.getElementById('btn916').classList.toggle('active', ratio === '9-16');
       document.getElementById('btn45').classList.toggle('active', ratio === '4-5');
       document.getElementById('btn169').classList.toggle('active', ratio === '16-9');
@@ -3137,6 +3240,7 @@ if (currentMode === 'pitch') {
     renderSettings();
     updateUI();
     updateVolumeUI();
+    setHudScale(hudScale);
 
     // 並排比較：時間軸同步
     const cmpRefVideo = document.getElementById('dtwRefVideo');
