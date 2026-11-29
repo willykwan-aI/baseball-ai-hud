@@ -1063,6 +1063,7 @@
     <button type="button" class="btn active" id="scale08" onclick="setHudScale(0.8)">🔍 0.8×</button>
     <button type="button" class="btn" id="scale10" onclick="setHudScale(1)">1×</button>
     <button type="button" class="btn" id="scale20" onclick="setHudScale(2)">2×</button>
+    <button type="button" class="btn" id="btnCalibrate" onclick="toggleTrackingCalibration()">🎯 校準偏移</button>
     <button type="button" class="btn" id="btnResetJoints" onclick="resetCurrentJoints()">↺ 重設關節</button>
     <button type="button" class="btn" id="btnTrack" onclick="toggleAutoTrack()">🤖 啟用 AI 自動追蹤</button>
     <button type="button" class="btn" id="btnTrackSide" onclick="cycleTrackSide()" style="display:none;">👤 追蹤側：自動</button>
@@ -1217,7 +1218,7 @@
   <canvas id="exportCanvas"></canvas>
 
   <div class="hint-text">
-    💡 <b>操作提示：</b>影片放在 <b>video-hud</b> 資料夾會自動載入。先按<b>「💾 設定儲存目錄」</b>選擇同一資料夾（只需設定一次，之後會記住），錄製完成就會自動存入 <b>AI_棒球分析_日期.mp4</b>。按<b>「🤖 啟用 AI 自動追蹤」</b>讓圓點跟著球員關節移動，<b>模型已內建在 mediapipe/ 資料夾，完全不需連網</b>。追蹤中四條動力 BAR 會<b>改由真實關節角度即時量測</b>（顯示度數），關閉追蹤則退回滑桿模擬值。匯出的 MP4 會保留下方三張數據卡、動力 BAR、數值範圍與 CTA。按<b>「📋 產生分析報告」</b>可檢視動作問題與修正建議，並下載 HTML / JSON 報告。工具列下方可切換<b>分析引擎</b>：「相位＋DTW」需先記錄參考與目標兩段動作再比較，完成後會<b>並排顯示兩支影片並同步播放</b>，下方附上文字分析；Biomech Emcee／icSPORTS／KIPS 三項為方法說明與外部連結，<b>尚未整合</b>。<b>影片聲音會保留</b>：播放列可調音量／靜音，匯出的 MP4 會混入原影片聲音；若瀏覽器擋下自動播放，按播放列上的 <b>🔇</b> 即可開聲音。<b>16:9 橫屏可用 0.8×／1×／2× 縮放</b>（預設 0.8×，匯出解析度同步調整）；<b>9:16 與 4:5 的數據面板已移到左側</b>，與右側影片並排，不再擋住畫面。
+    💡 <b>操作提示：</b>影片放在 <b>video-hud</b> 資料夾會自動載入。先按<b>「💾 設定儲存目錄」</b>選擇同一資料夾（只需設定一次，之後會記住），錄製完成就會自動存入 <b>AI_棒球分析_日期.mp4</b>。按<b>「🤖 啟用 AI 自動追蹤」</b>讓圓點跟著球員關節移動，<b>模型已內建在 mediapipe/ 資料夾，完全不需連網</b>。追蹤中四條動力 BAR 會<b>改由真實關節角度即時量測</b>（顯示度數），關閉追蹤則退回滑桿模擬值。匯出的 MP4 會保留下方三張數據卡、動力 BAR、數值範圍與 CTA。按<b>「📋 產生分析報告」</b>可檢視動作問題與修正建議，並下載 HTML / JSON 報告。工具列下方可切換<b>分析引擎</b>：「相位＋DTW」需先記錄參考與目標兩段動作再比較，完成後會<b>並排顯示兩支影片並同步播放</b>，下方附上文字分析；Biomech Emcee／icSPORTS／KIPS 三項為方法說明與外部連結，<b>尚未整合</b>。<b>影片聲音會保留</b>：播放列可調音量／靜音，匯出的 MP4 會混入原影片聲音；若瀏覽器擋下自動播放，按播放列上的 <b>🔇</b> 即可開聲音。<b>16:9 橫屏可用 0.8×／1×／2× 縮放</b>（預設 0.8×，匯出解析度同步調整）；<b>9:16 與 4:5 的數據面板已移到左側</b>，與右側影片並排，不再擋住畫面。AI 追蹤現在使用<b>影片實際顯示範圍</b>換算，已修正直式模式的偏移；若個別視角仍有偏差，按<b>「🎯 校準偏移」</b>後拖曳任一發光圓點到正確位置即可微調，再按一次則清除偏移。
   </div>
 
   <!-- 相位＋DTW 並排比較彈窗 -->
@@ -1535,6 +1536,7 @@
     }
 
     function resetCurrentJoints() {
+      trackOffset = { x: 0, y: 0 };
       resetJointsForMode(currentMode);
       updateUI();
     }
@@ -1889,18 +1891,24 @@
       };
     }
 
-    svgEl.addEventListener('mousedown', (e) => {
-      if (e.target.dataset.joint) {
-        if (autoTrackEnabled) disableAutoTrackByUser();
-        draggingKey = e.target.dataset.joint;
+    function beginJointDrag(e) {
+      if (!e.target.dataset.joint) return;
+      if (trackingCalibrating) {
+        calibKey = e.target.dataset.joint;
+        const idx = jointLandmarkIndex(calibKey);
+        calibAiPoint = (idx != null && lastPoseLandmarks) ? poseToSVG(lastPoseLandmarks[idx]) : null;
+        if (!calibAiPoint) {
+          setTrackStatus('⚠️ 此關節沒有對應的 AI 關鍵點，請拖曳肩膀／手肘／髖／膝／腳', 'warn');
+          return;
+        }
+      } else if (autoTrackEnabled) {
+        disableAutoTrackByUser();
       }
-    });
-    svgEl.addEventListener('touchstart', (e) => {
-      if (e.target.dataset.joint) {
-        if (autoTrackEnabled) disableAutoTrackByUser();
-        draggingKey = e.target.dataset.joint;
-      }
-    }, { passive: true });
+      draggingKey = e.target.dataset.joint;
+    }
+
+    svgEl.addEventListener('mousedown', beginJointDrag);
+    svgEl.addEventListener('touchstart', beginJointDrag, { passive: true });
 
     window.addEventListener('mousemove', (e) => {
       if (!draggingKey || !joints[currentMode][draggingKey]) return;
@@ -1922,8 +1930,21 @@
       updateUI();
     }, { passive: true });
 
-    window.addEventListener('mouseup', () => draggingKey = null);
-    window.addEventListener('touchend', () => draggingKey = null);
+    function finishJointDrag() {
+      if (trackingCalibrating && calibAiPoint && calibKey && joints[currentMode][calibKey]) {
+        const j = joints[currentMode][calibKey];
+        trackOffset = { x: j.x - calibAiPoint.x, y: j.y - calibAiPoint.y };
+        trackingCalibrating = false;
+        calibAiPoint = null;
+        calibKey = null;
+        document.getElementById('btnCalibrate').classList.remove('active');
+        setTrackStatus(`🤖 AI 追蹤中（已校準 ${trackOffset.x.toFixed(0)}, ${trackOffset.y.toFixed(0)}）`, 'on');
+      }
+      draggingKey = null;
+    }
+
+    window.addEventListener('mouseup', finishJointDrag);
+    window.addEventListener('touchend', finishJointDrag);
 
     function renderSVG(t) {
       const track = getTrackColors(t);
@@ -3139,17 +3160,24 @@ if (currentMode === 'pitch') {
       return sideLock.side || best;
     }
 
-    // 將影片正規化座標 → 螢幕座標 → SVG viewBox 座標（自動處理 cover 裁切與版面比例）
+    // 將影片正規化座標 → 螢幕座標 → SVG viewBox 座標。
+    // 關鍵：必須用 <video> 本身的 rect，不能用 stage。
+    // 9:16 / 4:5 的影片只在右側面板，用 stage 會多算左側 250px 面板，造成大量偏移。
     function poseToSVG(lm) {
+      const vr = video.getBoundingClientRect();
       const sr = stage.getBoundingClientRect();
+      const boxW = vr.width || sr.width;   // 影片尚未顯示時退回舞台尺寸
+      const boxH = vr.height || sr.height;
+      const left = vr.width ? vr.left : sr.left;
+      const top = vr.height ? vr.top : sr.top;
       const vw = video.videoWidth;
       const vh = video.videoHeight;
-      if (!sr.width || !vw || !vh || !lm) return null;
-      const scale = Math.max(sr.width / vw, sr.height / vh);
+      if (!boxW || !boxH || !vw || !vh || !lm) return null;
+      const scale = Math.max(boxW / vw, boxH / vh);
       const dw = vw * scale;
       const dh = vh * scale;
-      const clientX = sr.left + (sr.width - dw) / 2 + lm.x * dw;
-      const clientY = sr.top + (sr.height - dh) / 2 + lm.y * dh;
+      const clientX = left + (boxW - dw) / 2 + lm.x * dw;
+      const clientY = top + (boxH - dh) / 2 + lm.y * dh;
       const ctm = svgEl.getScreenCTM();
       if (!ctm) return null;
       const p = svgEl.createSVGPoint();
@@ -3159,6 +3187,47 @@ if (currentMode === 'pitch') {
       return { x: q.x, y: q.y };
     }
 
+    // 手動校準：拖曳任一關節到正確位置後，把差值套用到之後所有 AI 追蹤點
+    let trackOffset = { x: 0, y: 0 };
+    let trackingCalibrating = false;
+    let calibAiPoint = null;
+    let calibKey = null;
+    let lastPoseLandmarks = null;
+    let lastPoseSide = 'left';
+
+    function jointLandmarkIndex(key) {
+      if (!lastPoseLandmarks) return null;
+      const m = POSE_IDX[lastPoseSide];
+      const other = POSE_IDX[lastPoseSide === 'left' ? 'right' : 'left'];
+      const map = currentMode === 'pitch'
+        ? { shoulder: m.shoulder, elbow: m.elbow, hand: m.wrist, hip: m.hip, frontKnee: m.knee, frontFoot: m.foot }
+        : { shoulder: m.shoulder, hip: m.hip, frontKnee: m.knee, frontFoot: m.foot, backFoot: other.foot };
+      return map[key];
+    }
+
+    function toggleTrackingCalibration() {
+      if (!autoTrackEnabled) {
+        alert('請先啟用 AI 自動追蹤，再進行校準。');
+        return;
+      }
+      if (trackingCalibrating) {
+        trackingCalibrating = false;
+        calibAiPoint = null;
+        calibKey = null;
+        trackOffset = { x: 0, y: 0 };
+        setTrackStatus('🤖 AI 追蹤中（校準已取消、偏移歸零）', 'on');
+        document.getElementById('btnCalibrate').classList.remove('active');
+        return;
+      }
+      if (!lastPoseLandmarks) {
+        alert('尚未取得關節資料，請稍等一下再校準。');
+        return;
+      }
+      trackingCalibrating = true;
+      document.getElementById('btnCalibrate').classList.add('active');
+      setTrackStatus('🎯 校準中：拖曳任一發光圓點到正確位置，放開即完成', 'on');
+    }
+
     function applyTracked(key, lm, alpha) {
       const cur = joints[currentMode][key];
       if (!cur || !lm) return;
@@ -3166,8 +3235,9 @@ if (currentMode === 'pitch') {
       if (vis < 0.3) return;
       const pt = poseToSVG(lm);
       if (!pt || !isFinite(pt.x) || !isFinite(pt.y)) return;
-      const x = Math.max(20, Math.min(340, pt.x));
-      const y = Math.max(20, Math.min(300, pt.y));
+      // 放寬邊界，避免有效範圍內的關節被擠到固定位置（原本 20–340 太窄）
+      const x = Math.max(8, Math.min(352, pt.x + trackOffset.x));
+      const y = Math.max(8, Math.min(312, pt.y + trackOffset.y));
       joints[currentMode][key] = {
         x: cur.x + (x - cur.x) * alpha,
         y: cur.y + (y - cur.y) * alpha
@@ -3186,6 +3256,8 @@ if (currentMode === 'pitch') {
 
       const side = chooseSide(lm);
       const m = POSE_IDX[side];
+      lastPoseLandmarks = lm;
+      lastPoseSide = side;
       computeLiveAngles(lm, side);
       if (dtwRecording && liveAngles) {
         const sample = {
