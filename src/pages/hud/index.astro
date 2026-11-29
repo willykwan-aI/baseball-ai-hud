@@ -281,6 +281,27 @@
       margin-top: 4px;
     }
 
+    /* 16:9 為 2× 顯示：文字宣告值減半，zoom 後視覺尺寸回到放大前的水準 */
+    .stage-wrapper.ratio-16-9 .brand-badge { font-size: 5px !important; }
+    .stage-wrapper.ratio-16-9 .hud-title { font-size: 9.5px !important; }
+    .stage-wrapper.ratio-16-9 .status-pill,
+    .stage-wrapper.ratio-16-9 .rec-indicator { font-size: 5.5px !important; }
+    .stage-wrapper.ratio-16-9 .track-status { font-size: 5px !important; }
+    .stage-wrapper.ratio-16-9 .video-controls-bar,
+    .stage-wrapper.ratio-16-9 .vc-btn { font-size: 5px !important; }
+    .stage-wrapper.ratio-16-9 .metric-label,
+    .stage-wrapper.ratio-16-9 .metric-delta,
+    .stage-wrapper.ratio-16-9 .seq-header,
+    .stage-wrapper.ratio-16-9 .seq-row,
+    .stage-wrapper.ratio-16-9 .range-caption,
+    .stage-wrapper.ratio-16-9 .slider-labels,
+    .stage-wrapper.ratio-16-9 .cta-caption,
+    .stage-wrapper.ratio-16-9 #seqSource { font-size: 4.5px !important; }
+    .stage-wrapper.ratio-16-9 .metric-value { font-size: 8px !important; }
+    .stage-wrapper.ratio-16-9 .upload-prompt-box > div:nth-child(1) { font-size: 15px !important; }
+    .stage-wrapper.ratio-16-9 .upload-prompt-box > div:nth-child(2) { font-size: 7px !important; }
+    .stage-wrapper.ratio-16-9 .upload-prompt-box > div:nth-child(3) { font-size: 5.5px !important; }
+
     .stage-wrapper.drag-over {
       border: 2px dashed #00ff88;
       box-shadow: 0 0 35px rgba(0, 255, 136, 0.45);
@@ -1446,6 +1467,16 @@
         if (controls.parentElement !== stage) stage.insertBefore(controls, stage.firstChild);
       } else if (controls.parentElement === stage) {
         stack.insertBefore(controls, stack.firstChild);
+      }
+
+      // 比例切換有 0.35s 過渡；結束後重置骨架讓 AI 追蹤重新對齊
+      if (autoTrackEnabled) {
+        setTimeout(() => {
+          if (!isRecording) {
+            resetJointsForMode(currentMode);
+            updateUI();
+          }
+        }, 420);
       }
     }
 
