@@ -188,6 +188,11 @@
       min-width: 50px;
     }
 
+    .stage-wrapper.ratio-16-9 .volume-slider {
+      width: 42px;
+      flex-basis: 42px;
+    }
+
     .stage-wrapper.ratio-16-9 .vc-btn {
       font-size: 10px;
       padding: 3px 6px;
@@ -499,6 +504,24 @@
 
     .video-controls-bar.visible {
       display: flex;
+    }
+
+    .volume-slider {
+      width: 64px;
+      flex: 0 0 64px;
+      accent-color: var(--cyan);
+      cursor: pointer;
+    }
+
+    /* 自動播放被瀏覽器靜音時，用提示提醒使用者按一下開啟聲音 */
+    .vc-btn.audio-hint {
+      background: rgba(255, 170, 0, 0.85);
+      color: #04121a;
+      animation: audioPulse 1.6s ease-in-out infinite;
+    }
+
+    @keyframes audioPulse {
+      50% { box-shadow: 0 0 12px rgba(255, 170, 0, 0.8); }
     }
 
     .vc-btn {
@@ -933,7 +956,7 @@
     <div class="track-status" id="trackStatus">🤖 AI 追蹤：關閉</div>
 
     <div class="video-layer">
-      <video id="sourceVideo" loop playsinline muted crossorigin="anonymous"></video>
+      <video id="sourceVideo" loop playsinline crossorigin="anonymous"></video>
       <div class="placeholder-bg" id="placeholderBg">
         <div class="upload-prompt-box" onclick="triggerFileSelect()">
           <div style="font-size: 30px; margin-bottom: 6px;">🎬</div>
@@ -971,6 +994,8 @@
         <button type="button" class="vc-btn active-speed" id="spd1" onclick="setPlaybackSpeed(1, 'spd1')">1x</button>
         <button type="button" class="vc-btn" id="spd05" onclick="setPlaybackSpeed(0.5, 'spd05')">0.5x</button>
         <button type="button" class="vc-btn" id="spd025" onclick="setPlaybackSpeed(0.25, 'spd025')">0.25x</button>
+        <button type="button" class="vc-btn" id="muteBtn" onclick="toggleMute()" title="開啟／關閉聲音">🔊</button>
+        <input type="range" class="volume-slider" id="volumeSlider" min="0" max="100" value="80" oninput="setVolume(this.value)" title="音量" aria-label="音量" />
       </div>
 
       <div class="metrics-grid">
@@ -1015,7 +1040,7 @@
   <canvas id="exportCanvas"></canvas>
 
   <div class="hint-text">
-    💡 <b>操作提示：</b>影片放在 <b>video-hud</b> 資料夾會自動載入。先按<b>「💾 設定儲存目錄」</b>選擇同一資料夾（只需設定一次，之後會記住），錄製完成就會自動存入 <b>AI_棒球分析_日期.mp4</b>。按<b>「🤖 啟用 AI 自動追蹤」</b>讓圓點跟著球員關節移動，<b>模型已內建在 mediapipe/ 資料夾，完全不需連網</b>。追蹤中四條動力 BAR 會<b>改由真實關節角度即時量測</b>（顯示度數），關閉追蹤則退回滑桿模擬值。匯出的 MP4 會保留下方三張數據卡、動力 BAR、數值範圍與 CTA。按<b>「📋 產生分析報告」</b>可檢視動作問題與修正建議，並下載 HTML / JSON 報告。工具列下方可切換<b>分析引擎</b>：「相位＋DTW」需先記錄參考與目標兩段動作再比較；Biomech Emcee／icSPORTS／KIPS 三項為方法說明與外部連結，<b>尚未整合</b>。
+    💡 <b>操作提示：</b>影片放在 <b>video-hud</b> 資料夾會自動載入。先按<b>「💾 設定儲存目錄」</b>選擇同一資料夾（只需設定一次，之後會記住），錄製完成就會自動存入 <b>AI_棒球分析_日期.mp4</b>。按<b>「🤖 啟用 AI 自動追蹤」</b>讓圓點跟著球員關節移動，<b>模型已內建在 mediapipe/ 資料夾，完全不需連網</b>。追蹤中四條動力 BAR 會<b>改由真實關節角度即時量測</b>（顯示度數），關閉追蹤則退回滑桿模擬值。匯出的 MP4 會保留下方三張數據卡、動力 BAR、數值範圍與 CTA。按<b>「📋 產生分析報告」</b>可檢視動作問題與修正建議，並下載 HTML / JSON 報告。工具列下方可切換<b>分析引擎</b>：「相位＋DTW」需先記錄參考與目標兩段動作再比較；Biomech Emcee／icSPORTS／KIPS 三項為方法說明與外部連結，<b>尚未整合</b>。<b>影片聲音會保留</b>：播放列可調音量／靜音，匯出的 MP4 會混入原影片聲音；若瀏覽器擋下自動播放，按播放列上的 <b>🔇</b> 即可開聲音。
   </div>
 
   <!-- 分析引擎方法說明彈窗 -->
@@ -1365,12 +1390,24 @@
         alert(`無法讀取影片「${videoSourceLabel}」（錯誤代碼：${code}）。\n\n請確認檔案放在 video-hud 資料夾、使用 H.264 編碼的 MP4，或按「📂 從 video-hud 資料夾載入」重新選擇。`);
       };
 
+      // 先嘗試原音播放；被瀏覽器自動播放政策擋下時，改為靜音播放並提示使用者開聲音
+      video.muted = false;
+      video.volume = lastVolume;
+      pendingAudioUnlock = false;
+      updateVolumeUI();
       video.load();
       video.play().then(() => {
         document.getElementById('playPauseBtn').textContent = '⏸ 暫停';
       }).catch((err) => {
-        console.warn('自動播放需手動點擊播放按鈕:', err);
-        document.getElementById('playPauseBtn').textContent = '▶ 播放';
+        console.warn('自動播放被擋，改為靜音播放:', err);
+        video.muted = true;
+        pendingAudioUnlock = true;
+        updateVolumeUI();
+        video.play().then(() => {
+          document.getElementById('playPauseBtn').textContent = '⏸ 暫停';
+        }).catch(() => {
+          document.getElementById('playPauseBtn').textContent = '▶ 播放';
+        });
       });
     }
 
@@ -1473,9 +1510,63 @@
       timeLabel.textContent = `${video.currentTime.toFixed(1)}s`;
     });
 
+    // ---------- 音量控制（保留影片原始聲音） ----------
+    const VOLUME_KEY = 'baseballHudVolume';
+    let lastVolume = 0.8;
+    let pendingAudioUnlock = false; // 自動播放被瀏覽器靜音時等待使用者解鎖
+    try {
+      const stored = parseFloat(localStorage.getItem(VOLUME_KEY));
+      if (isFinite(stored) && stored >= 0 && stored <= 1) lastVolume = stored;
+    } catch (_) { /* 忽略讀取失敗 */ }
+    video.volume = lastVolume;
+    video.muted = false;
+
+    function updateVolumeUI() {
+      const slider = document.getElementById('volumeSlider');
+      const btn = document.getElementById('muteBtn');
+      if (!slider || !btn) return;
+      const muted = video.muted || video.volume === 0;
+      slider.value = Math.round(video.volume * 100);
+      btn.textContent = muted ? '🔇' : '🔊';
+      btn.title = muted ? '開啟聲音' : '靜音';
+      btn.classList.toggle('audio-hint', pendingAudioUnlock && muted);
+    }
+
+    function setVolume(value) {
+      const v = Math.max(0, Math.min(1, Number(value) / 100));
+      if (v > 0) {
+        lastVolume = v;
+        try { localStorage.setItem(VOLUME_KEY, String(v)); } catch (_) {}
+      }
+      video.volume = v;
+      video.muted = v === 0;
+      pendingAudioUnlock = false;
+      updateVolumeUI();
+    }
+
+    function toggleMute() {
+      if (video.muted || video.volume === 0) {
+        video.muted = false;
+        video.volume = lastVolume || 0.8;
+        pendingAudioUnlock = false;
+        if (video.paused) video.play().catch(() => {});
+      } else {
+        video.muted = true;
+        pendingAudioUnlock = false;
+      }
+      updateVolumeUI();
+    }
+
+    video.addEventListener('volumechange', updateVolumeUI);
+
     function togglePlayPause() {
       const btn = document.getElementById('playPauseBtn');
       if (video.paused) {
+        if (pendingAudioUnlock) {
+          video.muted = false;
+          pendingAudioUnlock = false;
+          updateVolumeUI();
+        }
         video.play();
         btn.textContent = '⏸ 暫停';
       } else {
@@ -2312,10 +2403,12 @@ if (currentMode === 'pitch') {
     }
 
     function getExportMimeType() {
-      // 優先輸出 MP4（CapCut 可直接匯入），不支援時才退回 WebM
+      // 優先輸出 H.264 + AAC 的 MP4（CapCut / QuickTime 相容性最好）
       const candidates = [
+        'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
         'video/mp4;codecs=avc1.42E01E',
         'video/mp4',
+        'video/webm;codecs=vp9,opus',
         'video/webm;codecs=vp9',
         'video/webm;codecs=vp8',
         'video/webm'
@@ -2461,7 +2554,52 @@ if (currentMode === 'pitch') {
       renderAnimId = requestAnimationFrame(renderExportLoop);
     }
 
-    function startRecording() {
+    // ---------- 匯出音訊：把影片聲音混進 MediaRecorder 音軌 ----------
+    let audioCtx = null;
+    let audioSourceNode = null;
+    let audioDest = null;
+    let recordedAudioTracks = 0;
+
+    async function attachAudioToStream(stream) {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return false;
+        if (!audioCtx) audioCtx = new AudioCtx();
+        if (audioCtx.state === 'suspended') await audioCtx.resume();
+        if (!audioSourceNode) {
+          // 每個 <video> 只能建立一次 MediaElementAudioSourceNode
+          audioSourceNode = audioCtx.createMediaElementSource(video);
+          audioSourceNode.connect(audioCtx.destination); // 保留播放時的聲音
+        }
+        // 錄製時確保音訊沒有被靜音，否則 WebAudio 圖會收到靜音訊號
+        if (video.muted || video.volume === 0) {
+          video.muted = false;
+          if (video.volume === 0) video.volume = lastVolume || 0.8;
+        }
+        pendingAudioUnlock = false;
+        updateVolumeUI();
+
+        audioDest = audioCtx.createMediaStreamDestination();
+        audioSourceNode.connect(audioDest);
+        const tracks = audioDest.stream.getAudioTracks();
+        tracks.forEach(track => stream.addTrack(track));
+        recordedAudioTracks = tracks.length;
+        return tracks.length > 0;
+      } catch (err) {
+        console.warn('無法混入影片音訊，改為僅匯出畫面：', err);
+        recordedAudioTracks = 0;
+        return false;
+      }
+    }
+
+    function detachAudioFromRecording() {
+      if (audioDest && audioSourceNode) {
+        try { audioSourceNode.disconnect(audioDest); } catch (_) {}
+      }
+      audioDest = null;
+    }
+
+    async function startRecording() {
       if (!video.src || (!currentVideoUrl && !videoSourceLabel)) {
         alert('請先載入影片（按「📂 從 video-hud 資料夾載入」），再開始錄製。');
         return;
@@ -2482,6 +2620,7 @@ if (currentMode === 'pitch') {
       drawExportFrame(exportCtx, exportCanvas.width, exportCanvas.height);
 
       const stream = captureFn.call(exportCanvas, 30);
+      const hasAudio = await attachAudioToStream(stream);
       const mimeType = getExportMimeType();
       try {
         mediaRecorder = new MediaRecorder(stream, mimeType
@@ -2499,6 +2638,7 @@ if (currentMode === 'pitch') {
       mediaRecorder.onstop = () => {
         downloadRecorded();
         stream.getTracks().forEach(track => track.stop());
+        detachAudioFromRecording();
       };
       mediaRecorder.onerror = (e) => {
         console.error('MediaRecorder 錯誤:', e);
@@ -2506,6 +2646,7 @@ if (currentMode === 'pitch') {
       };
 
       isRecording = true;
+      if (hasAudio) console.log('匯出音軌已加入：', recordedAudioTracks, 'track(s)');
       btnExport.classList.add('recording');
       btnExport.textContent = '■ 停止並下載';
       recIndicator.classList.add('active');
@@ -2518,6 +2659,11 @@ if (currentMode === 'pitch') {
       video.loop = false;
       video.addEventListener('ended', handleVideoEnded);
       video.currentTime = 0;
+      if (video.muted) {
+        video.muted = false;
+        pendingAudioUnlock = false;
+        updateVolumeUI();
+      }
       video.play().catch(() => {});
 
       mediaRecorder.start(200);
@@ -2555,7 +2701,7 @@ if (currentMode === 'pitch') {
         stopRecording();
       } else {
         await prepareDirForWrite();
-        startRecording();
+        await startRecording();
       }
     }
 
@@ -2846,6 +2992,7 @@ if (currentMode === 'pitch') {
     // 初始化介面
     renderSettings();
     updateUI();
+    updateVolumeUI();
     window.__baseballHudReady = true;
 
     // 還原上次選擇的儲存資料夾
