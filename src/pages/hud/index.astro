@@ -848,6 +848,14 @@
     .dtw-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
     .dtw-actions .btn { font-size: 11px; padding: 7px 12px; }
     .dtw-hint { font-size: 11px; color: var(--text-muted); margin-top: 10px; line-height: 1.6; }
+    .dtw-mode { border-top: 1px solid rgba(255,255,255,.1); padding-top: 10px; margin-top: 10px; }
+    .dtw-mode-title { font-size: 11px; font-weight: 800; color: #cbd5e1; margin-bottom: 8px; }
+    .dtw-files, .dtw-ranges { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; margin-bottom: 8px; }
+    .dtw-file { font-size: 11px; color: var(--text-muted); display: inline-flex; align-items: center; gap: 6px; }
+    .dtw-file input { max-width: 170px; font-size: 10px; }
+    .dtw-file-names { display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; font-size: 10px; color: var(--cyan); margin-bottom: 8px; }
+    .dtw-ranges input { width: 72px; background: rgba(15,23,42,.9); color: #f8fafc; border: 1px solid rgba(0,240,255,.35); border-radius: 6px; padding: 5px 7px; font-size: 11px; }
+    .dtw-ranges span { font-size: 11px; color: var(--text-muted); font-weight: 700; }
 
     /* ---------- 動作診斷報告彈窗 ---------- */
     .report-overlay {
@@ -966,14 +974,37 @@
   <div class="dtw-panel" id="dtwPanel">
     <div class="dtw-title">簡化相位＋DTW 比對（本機執行、免外部模型）</div>
     <div class="dtw-status" id="dtwStatus">尚未記錄動作序列</div>
+
+    <!-- 方式一：一次選兩支影片 -->
+    <div class="dtw-mode">
+      <div class="dtw-mode-title">① 一次導入兩支影片（自動依序分析）</div>
+      <div class="dtw-files">
+        <label class="dtw-file">參考影片（圖一）<input type="file" id="dtwRefFile" accept="video/*,.mp4,.mov,.webm,.m4v" onchange="onDtwFileChange('reference', this)" /></label>
+        <label class="dtw-file">目標影片（圖二）<input type="file" id="dtwTgtFile" accept="video/*,.mp4,.mov,.webm,.m4v" onchange="onDtwFileChange('target', this)" /></label>
+      </div>
+      <div class="dtw-file-names"><span id="dtwRefFileName">未選擇</span><span id="dtwTgtFileName">未選擇</span></div>
+      <button type="button" class="btn btn-upload" onclick="analyzeDualVideos()">▶ 自動分析兩支影片</button>
+    </div>
+
+    <!-- 方式二：同一支影片取兩段時間 -->
+    <div class="dtw-mode">
+      <div class="dtw-mode-title">② 同一支影片，比較兩個時間區間（秒）</div>
+      <div class="dtw-ranges">
+        <span>參考</span><input type="number" id="dtwRefStart" min="0" step="0.1" placeholder="起始" /><span>→</span><input type="number" id="dtwRefEnd" min="0" step="0.1" placeholder="結束" />
+        <span>目標</span><input type="number" id="dtwTgtStart" min="0" step="0.1" placeholder="起始" /><span>→</span><input type="number" id="dtwTgtEnd" min="0" step="0.1" placeholder="結束" />
+      </div>
+      <div class="dtw-actions">
+        <button type="button" class="btn" onclick="startDtwCapture('reference')">⏺ 記錄參考區間</button>
+        <button type="button" class="btn" onclick="startDtwCapture('target')">⏺ 記錄目標區間</button>
+        <button type="button" class="btn" onclick="finishDtwCapture()">⏹ 停止記錄</button>
+      </div>
+    </div>
+
     <div class="dtw-actions">
-      <button type="button" class="btn" onclick="startDtwCapture('reference')">⏺ 記錄參考動作</button>
-      <button type="button" class="btn" onclick="startDtwCapture('target')">⏺ 記錄目標動作</button>
-      <button type="button" class="btn" onclick="finishDtwCapture()">⏹ 停止記錄</button>
       <button type="button" class="btn btn-upload" onclick="runDtwCompare()">📊 比較並產生報告</button>
       <button type="button" class="btn" onclick="clearDtwData()">🗑 清除資料</button>
     </div>
-    <div class="dtw-hint">先載入「參考影片」記錄一次，再載入「目標影片」記錄一次。記錄時請開啟 AI 自動追蹤並讓影片從頭播放；結束後按比較。相位是由關節角度峰值推估，不是論文訓練出來的分類器。</div>
+    <div class="dtw-hint">兩支影片會在比較視窗中並排同步播放。若用同一支影片，請填入兩段不同時間（例如第 1 球 0–5 秒、第 2 球 6–11 秒），只填起始不填結束會播到影片尾。每段至少需 4 幀；AI 追蹤約每秒 1–2 幀，建議區間 4–5 秒以上。相位是由關節角度峰值推估，不是論文訓練出來的分類器。</div>
   </div>
 
   <div class="save-status" id="saveStatus">💾 儲存位置：尚未設定（按「設定儲存目錄」選擇 video-hud）</div>
@@ -1585,6 +1616,9 @@
       if (!video.duration) return;
       scrubber.value = (video.currentTime / video.duration) * 100;
       timeLabel.textContent = `${video.currentTime.toFixed(1)}s`;
+      if (dtwRecording && dtwCaptureEnd != null && video.currentTime >= dtwCaptureEnd) {
+        finishDtwCapture();
+      }
     });
 
     // ---------- 音量控制（保留影片原始聲音） ----------
@@ -3158,6 +3192,9 @@ if (currentMode === 'pitch') {
     let dtwTgtSrc = null;
     let dtwRefLabel = '';
     let dtwTgtLabel = '';
+    let dtwRefFile = null;  // 一次導入兩支影片時選的檔案
+    let dtwTgtFile = null;
+    let dtwCaptureEnd = null; // 同一影片區間記錄的結束時間（秒）
     const DTW_STORAGE_KEY = 'baseballHudDtwReference';
     const PHASE_ZH = ['準備期', '早期引臂', '後期引臂', '加速期', '減速期', '收尾期'];
     const PHASE_EN = ['Wind-up', 'Early cocking', 'Late cocking', 'Acceleration', 'Deceleration', 'Follow-through'];
@@ -3187,6 +3224,17 @@ if (currentMode === 'pitch') {
       el.textContent = `參考：${ref}　目標：${tgt}　${rec ? '● 正在記錄 ' + rec : ''}`;
     }
 
+    function onDtwFileChange(kind, input) {
+      const file = input && input.files && input.files[0];
+      if (kind === 'reference') {
+        dtwRefFile = file || null;
+        document.getElementById('dtwRefFileName').textContent = file ? file.name : '未選擇';
+      } else {
+        dtwTgtFile = file || null;
+        document.getElementById('dtwTgtFileName').textContent = file ? file.name : '未選擇';
+      }
+    }
+
     async function startDtwCapture(kind) {
       if (!video.src || video.readyState < 2) {
         alert('請先載入影片，再記錄動作序列。');
@@ -3204,10 +3252,19 @@ if (currentMode === 'pitch') {
         alert('目前還沒偵測到人體。請讓球員完整入鏡，或按「重置關節」後再試一次。');
         return;
       }
+      const startVal = parseFloat(document.getElementById(kind === 'reference' ? 'dtwRefStart' : 'dtwTgtStart').value);
+      const endVal = parseFloat(document.getElementById(kind === 'reference' ? 'dtwRefEnd' : 'dtwTgtEnd').value);
+      const from = isFinite(startVal) && startVal >= 0 ? startVal : 0;
+      const to = isFinite(endVal) && endVal > from ? endVal : null;
+      if (isFinite(endVal) && endVal <= from) {
+        alert('結束時間必須大於起始時間。');
+        return;
+      }
+      dtwCaptureEnd = to;
       dtwRecording = kind;
       dtwSamples = [];
       video.pause();
-      video.currentTime = 0;
+      video.currentTime = from;
       video.play().catch(() => {});
       updateDtwStatus();
     }
@@ -3216,6 +3273,7 @@ if (currentMode === 'pitch') {
       if (!dtwRecording) return;
       const kind = dtwRecording;
       dtwRecording = null;
+      dtwCaptureEnd = null;
       video.pause();
       if (dtwSamples.length < 4) {
         alert('記錄的幀數太少（少於 4 幀）。請確認已開啟 AI 追蹤，並讓影片從頭播放；影片越長，比對越穩定。');
@@ -3241,7 +3299,16 @@ if (currentMode === 'pitch') {
 
     function clearDtwData() {
       dtwRecording = null;
+      dtwCaptureEnd = null;
       dtwSamples = [];
+      dtwRefFile = null;
+      dtwTgtFile = null;
+      const refInput = document.getElementById('dtwRefFile');
+      const tgtInput = document.getElementById('dtwTgtFile');
+      if (refInput) refInput.value = '';
+      if (tgtInput) tgtInput.value = '';
+      document.getElementById('dtwRefFileName').textContent = '未選擇';
+      document.getElementById('dtwTgtFileName').textContent = '未選擇';
       [dtwRefSrc, dtwTgtSrc].forEach(src => {
         if (src && src.startsWith('blob:') && src !== video.src) {
           try { URL.revokeObjectURL(src); } catch (_) {}
@@ -3255,6 +3322,95 @@ if (currentMode === 'pitch') {
       dtwTgtLabel = '';
       try { localStorage.removeItem(DTW_STORAGE_KEY); } catch (_) {}
       updateDtwStatus();
+    }
+
+    function loadDtwSource(src) {
+      video.src = src;
+      video.load();
+      return new Promise((resolve, reject) => {
+        let settled = false;
+        const done = (err) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          video.removeEventListener('loadeddata', onLoad);
+          video.removeEventListener('error', onError);
+          if (err) reject(err); else resolve();
+        };
+        const onLoad = () => done(null);
+        const onError = () => done(new Error('影片無法解碼，請確認是 H.264 編碼的 MP4 / MOV。'));
+        const timer = setTimeout(() => done(null), 12000);
+        if (video.readyState >= 2 && video.currentSrc === src) { done(null); return; }
+        video.addEventListener('loadeddata', onLoad);
+        video.addEventListener('error', onError);
+      });
+    }
+
+    async function captureDtwToEnd(kind) {
+      if (!autoTrackEnabled) await toggleAutoTrack();
+      // Pose 必須在影片實際播放時才會處理畫面，先播放幾幀等它辨識到人體
+      video.currentTime = 0;
+      await video.play().catch(() => {});
+      for (let i = 0; i < 12; i++) {
+        if (poseDetected && liveAngles && performance.now() - liveAngles.t < 800) break;
+        await new Promise(r => setTimeout(r, 500));
+      }
+      if (!poseDetected || !liveAngles || performance.now() - liveAngles.t >= 800) {
+        throw new Error('新影片尚未偵測到人體，請讓球員完整入鏡後再試。');
+      }
+      dtwCaptureEnd = null;
+      dtwRecording = kind;
+      dtwSamples = [];
+      video.currentTime = 0;
+      const maxMs = Math.min(20000, (video.duration && isFinite(video.duration) ? video.duration * 1000 : 8000) + 1200);
+      await new Promise(resolve => {
+        let settled = false;
+        const done = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          video.removeEventListener('ended', done);
+          resolve();
+        };
+        const timer = setTimeout(done, maxMs);
+        video.addEventListener('ended', done);
+      });
+      finishDtwCapture();
+    }
+
+    async function analyzeDualVideos() {
+      if (!dtwRefFile || !dtwTgtFile) {
+        alert('請先選擇兩支影片（參考影片與目標影片）。');
+        return;
+      }
+      if (dtwRecording) finishDtwCapture();
+      [dtwRefSrc, dtwTgtSrc].forEach(src => {
+        if (src && src.startsWith('blob:') && src !== video.src) {
+          try { URL.revokeObjectURL(src); } catch (_) {}
+        }
+      });
+      dtwRefSrc = URL.createObjectURL(dtwRefFile);
+      dtwTgtSrc = URL.createObjectURL(dtwTgtFile);
+      dtwRefLabel = dtwRefFile.name;
+      dtwTgtLabel = dtwTgtFile.name;
+      document.getElementById('dtwRefFileName').textContent = dtwRefLabel;
+      document.getElementById('dtwTgtFileName').textContent = dtwTgtLabel;
+      videoSourceLabel = dtwRefLabel;
+      updateDtwStatus();
+      try {
+        await loadDtwSource(dtwRefSrc);
+        videoSourceLabel = dtwRefLabel;
+        await captureDtwToEnd('reference');
+        await loadDtwSource(dtwTgtSrc);
+        videoSourceLabel = dtwTgtLabel;
+        await captureDtwToEnd('target');
+        runDtwCompare();
+      } catch (err) {
+        dtwRecording = null;
+        video.pause();
+        alert('自動分析失敗：' + err.message);
+        updateDtwStatus();
+      }
     }
 
     function dtwAlign(a, b) {
