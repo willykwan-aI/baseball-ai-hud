@@ -1062,6 +1062,7 @@
     <button type="button" class="btn" id="btn169" onclick="setRatio('16-9')">🖥️ 16:9 橫屏</button>
     <button type="button" class="btn active" id="scale08" onclick="setHudScale(0.8)">🔍 0.8×</button>
     <button type="button" class="btn" id="scale10" onclick="setHudScale(1)">1×</button>
+    <button type="button" class="btn" id="scale15" onclick="setHudScale(1.5)">1.5×</button>
     <button type="button" class="btn" id="scale20" onclick="setHudScale(2)">2×</button>
     <button type="button" class="btn" id="btnCalibrate" onclick="toggleTrackingCalibration()">🎯 校準偏移</button>
     <button type="button" class="btn" id="btnResetJoints" onclick="resetCurrentJoints()">↺ 重設關節</button>
@@ -1218,7 +1219,7 @@
   <canvas id="exportCanvas"></canvas>
 
   <div class="hint-text">
-    💡 <b>操作提示：</b>按<b>「📂 選擇影片（任意位置）」</b>直接挑選本機 MP4（也可以在拖曳區放檔案）；不需要放在特定資料夾。若要錄製完成自動存檔，先按<b>「💾 設定儲存目錄」</b>選擇要儲存的資料夾（只需設定一次，之後會記住），錄製完成就會存入 <b>AI_棒球分析_日期.mp4</b>；沒設定則下載到瀏覽器下載區。按<b>「🤖 啟用 AI 自動追蹤」</b>讓圓點跟著球員關節移動，<b>模型已內建在 mediapipe/ 資料夾，完全不需連網</b>。追蹤中四條動力 BAR 會<b>改由真實關節角度即時量測</b>（顯示度數），關閉追蹤則退回滑桿模擬值。匯出的 MP4 會保留下方三張數據卡、動力 BAR、數值範圍與 CTA。按<b>「📋 產生分析報告」</b>可檢視動作問題與修正建議，並下載 HTML / JSON 報告。工具列下方可切換<b>分析引擎</b>：「相位＋DTW」需先記錄參考與目標兩段動作再比較，完成後會<b>並排顯示兩支影片並同步播放</b>，下方附上文字分析；Biomech Emcee／icSPORTS／KIPS 三項為方法說明與外部連結，<b>尚未整合</b>。<b>影片聲音會保留</b>：播放列可調音量／靜音，匯出的 MP4 會混入原影片聲音；若瀏覽器擋下自動播放，按播放列上的 <b>🔇</b> 即可開聲音。<b>16:9 橫屏可用 0.8×／1×／2× 縮放</b>（預設 0.8×，匯出解析度同步調整）；<b>9:16 與 4:5 的數據面板已移到左側</b>，與右側影片並排，不再擋住畫面。AI 追蹤現在使用<b>影片實際顯示範圍</b>換算，已修正直式模式的偏移；若個別視角仍有偏差，按<b>「🎯 校準偏移」</b>後拖曳任一發光圓點到正確位置即可微調，再按一次則清除偏移。
+    💡 <b>操作提示：</b>按<b>「📂 選擇影片（任意位置）」</b>直接挑選本機 MP4（也可以在拖曳區放檔案）；不需要放在特定資料夾。若要錄製完成自動存檔，先按<b>「💾 設定儲存目錄」</b>選擇要儲存的資料夾（只需設定一次，之後會記住），錄製完成就會存入 <b>AI_棒球分析_日期.mp4</b>；沒設定則下載到瀏覽器下載區。按<b>「🤖 啟用 AI 自動追蹤」</b>讓圓點跟著球員關節移動，<b>模型已內建在 mediapipe/ 資料夾，完全不需連網</b>。追蹤中四條動力 BAR 會<b>改由真實關節角度即時量測</b>（顯示度數），關閉追蹤則退回滑桿模擬值。匯出的 MP4 會保留下方三張數據卡、動力 BAR、數值範圍與 CTA。按<b>「📋 產生分析報告」</b>可檢視動作問題與修正建議，並下載 HTML / JSON 報告。工具列下方可切換<b>分析引擎</b>：「相位＋DTW」需先記錄參考與目標兩段動作再比較，完成後會<b>並排顯示兩支影片並同步播放</b>，下方附上文字分析；Biomech Emcee／icSPORTS／KIPS 三項為方法說明與外部連結，<b>尚未整合</b>。<b>影片聲音會保留</b>：播放列可調音量／靜音，匯出的 MP4 會混入原影片聲音；若瀏覽器擋下自動播放，按播放列上的 <b>🔇</b> 即可開聲音。<b>16:9 橫屏可用 0.8×／1×／1.5×／2× 縮放</b>（預設 0.8×，匯出解析度同步調整）；<b>9:16 與 4:5 的數據面板已移到左側</b>，與右側影片並排，不再擋住畫面。AI 追蹤現在使用<b>影片實際顯示範圍</b>換算，已修正直式模式的偏移；若個別視角仍有偏差，按<b>「🎯 校準偏移」</b>後拖曳任一發光圓點到正確位置即可微調，再按一次則清除偏移。
   </div>
 
   <!-- 相位＋DTW 並排比較彈窗 -->
@@ -1548,8 +1549,8 @@
       hudScale = Number(scale) || 1;
       stage.style.setProperty('--hud-scale', String(hudScale));
       stage.style.zoom = currentRatio === '16-9' ? String(hudScale) : '1';
-      ['scale08', 'scale10', 'scale20'].forEach((id, i) => {
-        document.getElementById(id).classList.toggle('active', [0.8, 1, 2][i] === hudScale);
+      ['scale08', 'scale10', 'scale15', 'scale20'].forEach((id, i) => {
+        document.getElementById(id).classList.toggle('active', [0.8, 1, 1.5, 2][i] === hudScale);
       });
     }
 
