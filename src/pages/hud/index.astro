@@ -773,6 +773,41 @@
       line-height: 1.5;
     }
 
+    /* ---------- 相位＋DTW 並排比較 ---------- */
+    .compare-modal { width: min(1020px, 100%); }
+    .compare-videos {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      padding: 16px 24px 8px;
+    }
+    .compare-col { min-width: 0; }
+    .compare-label { font-size: 12px; font-weight: 800; color: var(--cyan); margin-bottom: 6px; }
+    .compare-label small { color: var(--text-muted); font-weight: 500; margin-left: 6px; }
+    .compare-col video {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #05080f;
+      border: 1px solid rgba(0, 240, 255, 0.3);
+      border-radius: 8px;
+      object-fit: contain;
+      display: block;
+    }
+    .compare-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 24px 14px;
+      border-bottom: 1px solid rgba(255,255,255,.1);
+    }
+    .compare-controls input[type="range"] { flex: 1; accent-color: var(--cyan); }
+    .compare-controls span { font-size: 11px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+    .compare-controls .btn { font-size: 11px; padding: 7px 12px; }
+
+    @media (max-width: 720px) {
+      .compare-videos { grid-template-columns: 1fr; }
+    }
+
     /* ---------- 分析引擎選擇 ---------- */
     .engine-bar {
       display: flex;
@@ -1040,7 +1075,49 @@
   <canvas id="exportCanvas"></canvas>
 
   <div class="hint-text">
-    💡 <b>操作提示：</b>影片放在 <b>video-hud</b> 資料夾會自動載入。先按<b>「💾 設定儲存目錄」</b>選擇同一資料夾（只需設定一次，之後會記住），錄製完成就會自動存入 <b>AI_棒球分析_日期.mp4</b>。按<b>「🤖 啟用 AI 自動追蹤」</b>讓圓點跟著球員關節移動，<b>模型已內建在 mediapipe/ 資料夾，完全不需連網</b>。追蹤中四條動力 BAR 會<b>改由真實關節角度即時量測</b>（顯示度數），關閉追蹤則退回滑桿模擬值。匯出的 MP4 會保留下方三張數據卡、動力 BAR、數值範圍與 CTA。按<b>「📋 產生分析報告」</b>可檢視動作問題與修正建議，並下載 HTML / JSON 報告。工具列下方可切換<b>分析引擎</b>：「相位＋DTW」需先記錄參考與目標兩段動作再比較；Biomech Emcee／icSPORTS／KIPS 三項為方法說明與外部連結，<b>尚未整合</b>。<b>影片聲音會保留</b>：播放列可調音量／靜音，匯出的 MP4 會混入原影片聲音；若瀏覽器擋下自動播放，按播放列上的 <b>🔇</b> 即可開聲音。
+    💡 <b>操作提示：</b>影片放在 <b>video-hud</b> 資料夾會自動載入。先按<b>「💾 設定儲存目錄」</b>選擇同一資料夾（只需設定一次，之後會記住），錄製完成就會自動存入 <b>AI_棒球分析_日期.mp4</b>。按<b>「🤖 啟用 AI 自動追蹤」</b>讓圓點跟著球員關節移動，<b>模型已內建在 mediapipe/ 資料夾，完全不需連網</b>。追蹤中四條動力 BAR 會<b>改由真實關節角度即時量測</b>（顯示度數），關閉追蹤則退回滑桿模擬值。匯出的 MP4 會保留下方三張數據卡、動力 BAR、數值範圍與 CTA。按<b>「📋 產生分析報告」</b>可檢視動作問題與修正建議，並下載 HTML / JSON 報告。工具列下方可切換<b>分析引擎</b>：「相位＋DTW」需先記錄參考與目標兩段動作再比較，完成後會<b>並排顯示兩支影片並同步播放</b>，下方附上文字分析；Biomech Emcee／icSPORTS／KIPS 三項為方法說明與外部連結，<b>尚未整合</b>。<b>影片聲音會保留</b>：播放列可調音量／靜音，匯出的 MP4 會混入原影片聲音；若瀏覽器擋下自動播放，按播放列上的 <b>🔇</b> 即可開聲音。
+  </div>
+
+  <!-- 相位＋DTW 並排比較彈窗 -->
+  <div class="report-overlay" id="dtwCompareOverlay" onclick="if (event.target === this) closeDtwCompare();">
+    <div class="report-modal compare-modal" role="dialog" aria-modal="true" aria-label="動作並排比較">
+      <div class="report-head">
+        <div>
+          <div class="report-eyebrow">DTW · SIDE-BY-SIDE REVIEW</div>
+          <h2>相位＋DTW 並排比較</h2>
+          <div class="report-lang">
+            <button type="button" id="cmpLangZh" class="active" onclick="setDtwCompareLang('zh')">中文</button>
+            <button type="button" id="cmpLangEn" onclick="setDtwCompareLang('en')">EN</button>
+          </div>
+        </div>
+        <button type="button" class="report-close" onclick="closeDtwCompare()" aria-label="關閉">✕</button>
+      </div>
+
+      <div class="compare-videos">
+        <div class="compare-col">
+          <div class="compare-label">① <span id="cmpRefLabel">參考動作</span> <small>比較畫面靜音</small></div>
+          <video id="dtwRefVideo" playsinline muted></video>
+        </div>
+        <div class="compare-col">
+          <div class="compare-label">② <span id="cmpTgtLabel">目標動作</span> <small>比較畫面靜音</small></div>
+          <video id="dtwTgtVideo" playsinline muted></video>
+        </div>
+      </div>
+
+      <div class="compare-controls">
+        <button type="button" class="btn" id="dtwPlayBtn" onclick="dtwSyncPlay()">▶ 同步播放</button>
+        <input type="range" id="dtwSeek" min="0" max="100" value="0" oninput="dtwSeekTo(this.value)" aria-label="比較進度" />
+        <span id="dtwTimeLabel">0.0s</span>
+      </div>
+
+      <div class="report-body" id="dtwCompareAnalysis"></div>
+      <div class="report-foot">
+        <button type="button" class="btn" onclick="downloadReport('html')">💾 下載 HTML 報告</button>
+        <button type="button" class="btn" onclick="downloadReport('json')">📄 下載 JSON 資料</button>
+        <button type="button" class="btn" onclick="openFullDtwReport()">📋 開啟完整報告</button>
+        <button type="button" class="btn btn-export" onclick="closeDtwCompare()">關閉</button>
+      </div>
+    </div>
   </div>
 
   <!-- 分析引擎方法說明彈窗 -->
@@ -1419,10 +1496,10 @@
         return;
       }
 
-      if (currentVideoUrl) {
+      if (currentVideoUrl && currentVideoUrl !== dtwRefSrc && currentVideoUrl !== dtwTgtSrc) {
         URL.revokeObjectURL(currentVideoUrl);
-        currentVideoUrl = null;
       }
+      currentVideoUrl = null;
 
       currentVideoUrl = URL.createObjectURL(file);
       videoSourceLabel = file.name + '（本機檔案）';
@@ -1440,10 +1517,10 @@
         return false;
       }
       const name = raw.replace(/^.*[\\/]/, '');
-      if (currentVideoUrl) {
+      if (currentVideoUrl && currentVideoUrl !== dtwRefSrc && currentVideoUrl !== dtwTgtSrc) {
         URL.revokeObjectURL(currentVideoUrl);
-        currentVideoUrl = null;
       }
+      currentVideoUrl = null;
       videoSourceLabel = 'video-hud/' + name;
       suppressVideoErrorAlert = !!silent;
       video.src = 'video-hud/' + encodeURI(name);
@@ -2993,6 +3070,28 @@ if (currentMode === 'pitch') {
     renderSettings();
     updateUI();
     updateVolumeUI();
+
+    // 並排比較：時間軸同步
+    const cmpRefVideo = document.getElementById('dtwRefVideo');
+    const cmpTgtVideo = document.getElementById('dtwTgtVideo');
+    cmpTgtVideo.addEventListener('timeupdate', () => {
+      if (!document.getElementById('dtwCompareOverlay').classList.contains('open')) return;
+      if (!cmpTgtVideo.paused && Math.abs(cmpRefVideo.currentTime - cmpTgtVideo.currentTime) > 0.25) {
+        cmpRefVideo.currentTime = cmpTgtVideo.currentTime;
+      }
+      const maxDur = Math.max(cmpTgtVideo.duration || 0, cmpRefVideo.duration || 0);
+      if (maxDur && isFinite(maxDur)) {
+        document.getElementById('dtwSeek').value = Math.round(cmpTgtVideo.currentTime / maxDur * 100);
+        document.getElementById('dtwTimeLabel').textContent = `${cmpTgtVideo.currentTime.toFixed(1)}s`;
+      }
+    });
+    cmpRefVideo.addEventListener('ended', () => {
+      if (!cmpTgtVideo.paused) {
+        cmpTgtVideo.pause();
+        document.getElementById('dtwPlayBtn').textContent = '▶ 同步播放';
+      }
+    });
+
     window.__baseballHudReady = true;
 
     // 還原上次選擇的儲存資料夾
@@ -3055,6 +3154,10 @@ if (currentMode === 'pitch') {
     let dtwSamples = [];
     let dtwReference = null;
     let dtwTarget = null;
+    let dtwRefSrc = null;   // 參考影片的 src（可能是 blob:，切換影片時不能回收）
+    let dtwTgtSrc = null;
+    let dtwRefLabel = '';
+    let dtwTgtLabel = '';
     const DTW_STORAGE_KEY = 'baseballHudDtwReference';
     const PHASE_ZH = ['準備期', '早期引臂', '後期引臂', '加速期', '減速期', '收尾期'];
     const PHASE_EN = ['Wind-up', 'Early cocking', 'Late cocking', 'Acceleration', 'Deceleration', 'Follow-through'];
@@ -3066,27 +3169,40 @@ if (currentMode === 'pitch') {
     ];
 
     try {
-      const saved = JSON.parse(localStorage.getItem(DTW_STORAGE_KEY) || 'null');
-      if (saved && Array.isArray(saved) && saved.length >= 4) dtwReference = saved;
+      let saved = JSON.parse(localStorage.getItem(DTW_STORAGE_KEY) || 'null');
+      if (Array.isArray(saved)) saved = { samples: saved, src: null, label: '' }; // 舊格式相容
+      if (saved && Array.isArray(saved.samples) && saved.samples.length >= 4) {
+        dtwReference = saved.samples;
+        dtwRefSrc = saved.src || null;
+        dtwRefLabel = saved.label || '';
+      }
     } catch (_) { /* 忽略損壞的本機資料 */ }
 
     function updateDtwStatus() {
       const el = document.getElementById('dtwStatus');
       if (!el) return;
-      const ref = dtwReference ? `${dtwReference.length} 幀` : '無';
-      const tgt = dtwTarget ? `${dtwTarget.length} 幀` : '無';
+      const ref = dtwReference ? `${dtwReference.length} 幀${dtwRefLabel ? '（' + dtwRefLabel + '）' : ''}` : '無';
+      const tgt = dtwTarget ? `${dtwTarget.length} 幀${dtwTgtLabel ? '（' + dtwTgtLabel + '）' : ''}` : '無';
       const rec = dtwRecording ? (dtwRecording === 'reference' ? '參考動作' : '目標動作') : null;
       el.textContent = `參考：${ref}　目標：${tgt}　${rec ? '● 正在記錄 ' + rec : ''}`;
     }
 
-    function startDtwCapture(kind) {
+    async function startDtwCapture(kind) {
       if (!video.src || video.readyState < 2) {
         alert('請先載入影片，再記錄動作序列。');
         return;
       }
       if (!autoTrackEnabled) {
         if (!confirm('AI 追蹤未開啟，無法取得關節角度。現在開啟嗎？')) return;
-        toggleAutoTrack();
+        await toggleAutoTrack();
+      }
+      // 等模型完成第一幀偵測再開始，避免記錄到空的序列
+      if (!poseDetected) {
+        await new Promise(r => setTimeout(r, 800));
+      }
+      if (!poseDetected) {
+        alert('目前還沒偵測到人體。請讓球員完整入鏡，或按「重置關節」後再試一次。');
+        return;
       }
       dtwRecording = kind;
       dtwSamples = [];
@@ -3108,9 +3224,17 @@ if (currentMode === 'pitch') {
       }
       if (kind === 'reference') {
         dtwReference = dtwSamples.slice();
-        try { localStorage.setItem(DTW_STORAGE_KEY, JSON.stringify(dtwReference)); } catch (_) {}
+        dtwRefSrc = video.src || null;
+        dtwRefLabel = videoSourceLabel || '參考影片';
+        try {
+          localStorage.setItem(DTW_STORAGE_KEY, JSON.stringify({
+            samples: dtwReference, src: dtwRefSrc, label: dtwRefLabel
+          }));
+        } catch (_) {}
       } else {
         dtwTarget = dtwSamples.slice();
+        dtwTgtSrc = video.src || null;
+        dtwTgtLabel = videoSourceLabel || '目標影片';
       }
       updateDtwStatus();
     }
@@ -3118,8 +3242,17 @@ if (currentMode === 'pitch') {
     function clearDtwData() {
       dtwRecording = null;
       dtwSamples = [];
+      [dtwRefSrc, dtwTgtSrc].forEach(src => {
+        if (src && src.startsWith('blob:') && src !== video.src) {
+          try { URL.revokeObjectURL(src); } catch (_) {}
+        }
+      });
       dtwReference = null;
       dtwTarget = null;
+      dtwRefSrc = null;
+      dtwTgtSrc = null;
+      dtwRefLabel = '';
+      dtwTgtLabel = '';
       try { localStorage.removeItem(DTW_STORAGE_KEY); } catch (_) {}
       updateDtwStatus();
     }
@@ -3259,16 +3392,105 @@ if (currentMode === 'pitch') {
       };
     }
 
+    // ---------- 兩支影片並排比較 ----------
+    function renderDtwCompareAnalysis() {
+      const el = document.getElementById('dtwCompareAnalysis');
+      if (el && currentReport) el.innerHTML = reportHTML(currentReport, reportLang);
+    }
+
+    function setDtwCompareLang(lang) {
+      reportLang = lang === 'en' ? 'en' : 'zh';
+      document.getElementById('cmpLangZh').classList.toggle('active', reportLang === 'zh');
+      document.getElementById('cmpLangEn').classList.toggle('active', reportLang === 'en');
+      const btnZh = document.getElementById('reportLangZh');
+      const btnEn = document.getElementById('reportLangEn');
+      if (btnZh && btnEn) {
+        btnZh.classList.toggle('active', reportLang === 'zh');
+        btnEn.classList.toggle('active', reportLang === 'en');
+      }
+      if (currentReport) {
+        updateReportTitle();
+        document.getElementById('reportBody').innerHTML = reportHTML(currentReport, reportLang);
+      }
+      renderDtwCompareAnalysis();
+    }
+
+    function openDtwCompare() {
+      if (!currentReport) {
+        alert('請先按「比較並產生報告」建立分析資料。');
+        return;
+      }
+      const refV = document.getElementById('dtwRefVideo');
+      const tgtV = document.getElementById('dtwTgtVideo');
+      if (dtwRefSrc) refV.src = dtwRefSrc;
+      if (dtwTgtSrc) tgtV.src = dtwTgtSrc;
+      document.getElementById('cmpRefLabel').textContent = dtwRefLabel || '參考動作';
+      document.getElementById('cmpTgtLabel').textContent = dtwTgtLabel || '目標動作';
+      refV.currentTime = 0;
+      tgtV.currentTime = 0;
+      document.getElementById('dtwSeek').value = 0;
+      document.getElementById('dtwTimeLabel').textContent = '0.0s';
+      document.getElementById('dtwPlayBtn').textContent = '▶ 同步播放';
+      setDtwCompareLang(reportLang);
+      document.getElementById('dtwCompareOverlay').classList.add('open');
+    }
+
+    function closeDtwCompare() {
+      ['dtwRefVideo', 'dtwTgtVideo'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.pause();
+      });
+      document.getElementById('dtwCompareOverlay').classList.remove('open');
+    }
+
+    function dtwSyncPlay() {
+      const refV = document.getElementById('dtwRefVideo');
+      const tgtV = document.getElementById('dtwTgtVideo');
+      const btn = document.getElementById('dtwPlayBtn');
+      if (refV.paused && tgtV.paused) {
+        const seek = document.getElementById('dtwSeek');
+        const maxDur = Math.max(tgtV.duration || 0, refV.duration || 0);
+        const t = maxDur * (Number(seek.value) / 100);
+        [refV, tgtV].forEach(el => {
+          if (isFinite(el.duration)) el.currentTime = Math.min(t, Math.max(0, el.duration - 0.02));
+        });
+        refV.play().catch(() => {});
+        tgtV.play().catch(() => {});
+        btn.textContent = '⏸ 暫停';
+      } else {
+        refV.pause();
+        tgtV.pause();
+        btn.textContent = '▶ 同步播放';
+      }
+    }
+
+    function dtwSeekTo(value) {
+      const refV = document.getElementById('dtwRefVideo');
+      const tgtV = document.getElementById('dtwTgtVideo');
+      const maxDur = Math.max(tgtV.duration || 0, refV.duration || 0);
+      if (!maxDur || !isFinite(maxDur)) return;
+      const t = maxDur * (Number(value) / 100);
+      [refV, tgtV].forEach(el => {
+        if (isFinite(el.duration)) el.currentTime = Math.min(t, Math.max(0, el.duration - 0.02));
+      });
+      document.getElementById('dtwTimeLabel').textContent = `${t.toFixed(1)}s`;
+    }
+
+    function openFullDtwReport() {
+      closeDtwCompare();
+      setReportLang(reportLang);
+      document.getElementById('reportSiteLink').style.display = location.protocol === 'file:' ? 'none' : '';
+      document.getElementById('reportOverlay').classList.add('open');
+    }
+
     function runDtwCompare() {
       if (!dtwReference || !dtwTarget) {
-        alert('請先記錄「參考動作」與「目標動作」兩段序列。');
+        alert(`請先記錄兩段動作再比較。目前：參考 ${dtwReference ? dtwReference.length + ' 幀' : '無'}、目標 ${dtwTarget ? dtwTarget.length + ' 幀' : '無'}。按「停止記錄」才算完成一段。`);
         return;
       }
       currentReport = buildDtwReport();
       reportSaveToStorage(currentReport);
-      setReportLang(reportLang);
-      document.getElementById('reportSiteLink').style.display = location.protocol === 'file:' ? 'none' : '';
-      document.getElementById('reportOverlay').classList.add('open');
+      openDtwCompare();
     }
 
     // ---------- 動作診斷報告（本機產生，影片不上傳） ----------
