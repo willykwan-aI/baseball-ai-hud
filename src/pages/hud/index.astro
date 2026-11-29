@@ -1046,15 +1046,15 @@
 
 
   <!-- 隱藏原生檔案輸入框 -->
-  <input type="file" id="videoUploadInput" accept="video/*,.mp4,.mov,.webm,.m4v,.avi,.mkv" style="position:fixed; top:-999px; left:-999px;" />
+  <input type="file" id="videoUploadInput" accept=".mp4,video/mp4,video/*,.mov,.webm,.m4v,.avi,.mkv" style="position:fixed; top:-999px; left:-999px;" />
   <input type="file" id="videoHudFolderInput" webkitdirectory directory multiple style="position:fixed; top:-999px; left:-999px;" />
 
   <!-- 頂部控制列 -->
   <div class="toolbar" id="toolbar">
-    <button type="button" class="btn btn-upload" onclick="triggerFolderSelect()">📂 1. 從 video-hud 資料夾載入</button>
-    <input type="text" id="videoHudName" value="WhatsApp_Video_2026-11-24_at_9.28.01_PM.mp4" placeholder="video-hud/影片檔名" title="video-hud 資料夾內的影片檔名" style="background:rgba(15,23,42,.9);color:#f8fafc;border:1px solid rgba(0,240,255,.4);border-radius:999px;padding:7px 12px;font-size:12px;width:250px;" />
-    <button type="button" class="btn" onclick="loadFromVideoHud()">▶ 載入</button>
-    <button type="button" class="btn" onclick="triggerFileSelect()" title="從其他位置選擇影片">📁 其他檔案</button>
+    <button type="button" class="btn btn-upload" onclick="triggerFileSelect()">📂 1. 選擇影片（任意位置）</button>
+    <input type="text" id="videoHudName" value="" placeholder="已選影片／也可輸入影片路徑" title="顯示已選的影片檔名；進階使用者也可輸入影片路徑" style="background:rgba(15,23,42,.9);color:#f8fafc;border:1px solid rgba(0,240,255,.4);border-radius:999px;padding:7px 12px;font-size:12px;width:250px;" />
+    <button type="button" class="btn" onclick="loadFromVideoHud()">▶ 載入路徑</button>
+    <button type="button" class="btn" onclick="triggerFolderSelect()" title="也可一次從資料夾挑選">📁 資料夾（可選）</button>
     <button type="button" class="btn active" id="btnPitch" onclick="setMode('pitch')">⚾ 投球分析</button>
     <button type="button" class="btn" id="btnHit" onclick="setMode('hit')">🏏 打擊分析</button>
     <button type="button" class="btn active" id="btn916" onclick="setRatio('9-16')">📱 9:16 Reels</button>
@@ -1068,7 +1068,7 @@
     <button type="button" class="btn" id="btnTrack" onclick="toggleAutoTrack()">🤖 啟用 AI 自動追蹤</button>
     <button type="button" class="btn" id="btnTrackSide" onclick="cycleTrackSide()" style="display:none;">👤 追蹤側：自動</button>
     <button type="button" class="btn" id="btnSettings" onclick="toggleSettings()">⚙️ 數值設定</button>
-    <button type="button" class="btn" id="btnExportDir" onclick="chooseExportDirectory()">💾 設定儲存目錄（video-hud）</button>
+    <button type="button" class="btn" id="btnExportDir" onclick="chooseExportDirectory()">💾 設定儲存目錄</button>
     <button type="button" class="btn" id="btnReport" onclick="openDiagnosticReport()">📋 產生分析報告</button>
     <button type="button" class="btn btn-export" id="btnExport" onclick="toggleRecording()">🔴 2. 錄製並下載 CapCut 素材</button>
   </div>
@@ -1119,7 +1119,7 @@
     <div class="dtw-hint">兩支影片會在比較視窗中並排同步播放。若用同一支影片，請填入兩段不同時間（例如第 1 球 0–5 秒、第 2 球 6–11 秒），只填起始不填結束會播到影片尾。每段至少需 4 幀；AI 追蹤約每秒 1–2 幀，建議區間 4–5 秒以上。相位是由關節角度峰值推估，不是論文訓練出來的分類器。</div>
   </div>
 
-  <div class="save-status" id="saveStatus">💾 儲存位置：尚未設定（按「設定儲存目錄」選擇 video-hud）</div>
+  <div class="save-status" id="saveStatus">💾 儲存位置：尚未設定（按「設定儲存目錄」選擇要存放分析影片的資料夾）</div>
 
   <!-- 數值範圍設定：可輸入「起始值 → 目標值」 -->
   <div class="settings-panel" id="settingsPanel">
@@ -1218,7 +1218,7 @@
   <canvas id="exportCanvas"></canvas>
 
   <div class="hint-text">
-    💡 <b>操作提示：</b>影片放在 <b>video-hud</b> 資料夾會自動載入。先按<b>「💾 設定儲存目錄」</b>選擇同一資料夾（只需設定一次，之後會記住），錄製完成就會自動存入 <b>AI_棒球分析_日期.mp4</b>。按<b>「🤖 啟用 AI 自動追蹤」</b>讓圓點跟著球員關節移動，<b>模型已內建在 mediapipe/ 資料夾，完全不需連網</b>。追蹤中四條動力 BAR 會<b>改由真實關節角度即時量測</b>（顯示度數），關閉追蹤則退回滑桿模擬值。匯出的 MP4 會保留下方三張數據卡、動力 BAR、數值範圍與 CTA。按<b>「📋 產生分析報告」</b>可檢視動作問題與修正建議，並下載 HTML / JSON 報告。工具列下方可切換<b>分析引擎</b>：「相位＋DTW」需先記錄參考與目標兩段動作再比較，完成後會<b>並排顯示兩支影片並同步播放</b>，下方附上文字分析；Biomech Emcee／icSPORTS／KIPS 三項為方法說明與外部連結，<b>尚未整合</b>。<b>影片聲音會保留</b>：播放列可調音量／靜音，匯出的 MP4 會混入原影片聲音；若瀏覽器擋下自動播放，按播放列上的 <b>🔇</b> 即可開聲音。<b>16:9 橫屏可用 0.8×／1×／2× 縮放</b>（預設 0.8×，匯出解析度同步調整）；<b>9:16 與 4:5 的數據面板已移到左側</b>，與右側影片並排，不再擋住畫面。AI 追蹤現在使用<b>影片實際顯示範圍</b>換算，已修正直式模式的偏移；若個別視角仍有偏差，按<b>「🎯 校準偏移」</b>後拖曳任一發光圓點到正確位置即可微調，再按一次則清除偏移。
+    💡 <b>操作提示：</b>按<b>「📂 選擇影片（任意位置）」</b>直接挑選本機 MP4（也可以在拖曳區放檔案）；不需要放在特定資料夾。若要錄製完成自動存檔，先按<b>「💾 設定儲存目錄」</b>選擇要儲存的資料夾（只需設定一次，之後會記住），錄製完成就會存入 <b>AI_棒球分析_日期.mp4</b>；沒設定則下載到瀏覽器下載區。按<b>「🤖 啟用 AI 自動追蹤」</b>讓圓點跟著球員關節移動，<b>模型已內建在 mediapipe/ 資料夾，完全不需連網</b>。追蹤中四條動力 BAR 會<b>改由真實關節角度即時量測</b>（顯示度數），關閉追蹤則退回滑桿模擬值。匯出的 MP4 會保留下方三張數據卡、動力 BAR、數值範圍與 CTA。按<b>「📋 產生分析報告」</b>可檢視動作問題與修正建議，並下載 HTML / JSON 報告。工具列下方可切換<b>分析引擎</b>：「相位＋DTW」需先記錄參考與目標兩段動作再比較，完成後會<b>並排顯示兩支影片並同步播放</b>，下方附上文字分析；Biomech Emcee／icSPORTS／KIPS 三項為方法說明與外部連結，<b>尚未整合</b>。<b>影片聲音會保留</b>：播放列可調音量／靜音，匯出的 MP4 會混入原影片聲音；若瀏覽器擋下自動播放，按播放列上的 <b>🔇</b> 即可開聲音。<b>16:9 橫屏可用 0.8×／1×／2× 縮放</b>（預設 0.8×，匯出解析度同步調整）；<b>9:16 與 4:5 的數據面板已移到左側</b>，與右側影片並排，不再擋住畫面。AI 追蹤現在使用<b>影片實際顯示範圍</b>換算，已修正直式模式的偏移；若個別視角仍有偏差，按<b>「🎯 校準偏移」</b>後拖曳任一發光圓點到正確位置即可微調，再按一次則清除偏移。
   </div>
 
   <!-- 相位＋DTW 並排比較彈窗 -->
@@ -1633,7 +1633,7 @@
       video.onerror = () => {
         if (suppressVideoErrorAlert) return;
         const code = video.error ? video.error.code : '未知';
-        alert(`無法讀取影片「${videoSourceLabel}」（錯誤代碼：${code}）。\n\n請確認檔案放在 video-hud 資料夾、使用 H.264 編碼的 MP4，或按「📂 從 video-hud 資料夾載入」重新選擇。`);
+        alert(`無法讀取影片「${videoSourceLabel}」（錯誤代碼：${code}）。\n\n請確認檔案是 H.264 編碼的 MP4，或按「📂 選擇影片（任意位置）」重新選擇。`);
       };
 
       // 先嘗試原音播放；被瀏覽器自動播放政策擋下時，改為靜音播放並提示使用者開聲音
@@ -1672,17 +1672,18 @@
 
       currentVideoUrl = URL.createObjectURL(file);
       videoSourceLabel = file.name + '（本機檔案）';
+      document.getElementById('videoHudName').value = file.name;
       suppressVideoErrorAlert = false;
       video.src = currentVideoUrl;
       prepareVideoPlayback();
     }
 
-    // 直接讀取同目錄下 video-hud/ 資料夾內的影片（適用 file:// 與本機伺服器）
+    // 進階：依輸入的路徑載入影片（一般使用者請用「選擇影片」按鈕）
     function loadFromVideoHud(silent) {
       const nameEl = document.getElementById('videoHudName');
       const raw = (nameEl && nameEl.value || '').trim();
       if (!raw) {
-        if (!silent) alert('請輸入 video-hud 資料夾內的影片檔名。');
+        if (!silent) alert('請先選擇影片，或輸入可讀取的影片路徑。');
         return false;
       }
       const name = raw.replace(/^.*[\\/]/, '');
@@ -1706,7 +1707,7 @@
     document.getElementById('videoHudFolderInput').addEventListener('change', (e) => {
       const files = Array.from(e.target.files || []).filter(isSupportedVideo);
       if (!files.length) {
-        alert('video-hud 資料夾內找不到支援的影片檔（MP4 / MOV / WebM / M4V）。');
+        alert('所選資料夾內找不到支援的影片檔（MP4 / MOV / WebM / M4V）。');
         return;
       }
       document.getElementById('videoHudName').value = files[0].name;
@@ -2729,7 +2730,7 @@ if (currentMode === 'pitch') {
       if (!btn) return;
       btn.textContent = exportDirHandle
         ? `💾 儲存目錄：${exportDirHandle.name}`
-        : '💾 設定儲存目錄（video-hud）';
+        : '💾 設定儲存目錄';
       btn.classList.toggle('active', !!exportDirHandle);
     }
 
@@ -2869,7 +2870,7 @@ if (currentMode === 'pitch') {
 
     async function startRecording() {
       if (!video.src || (!currentVideoUrl && !videoSourceLabel)) {
-        alert('請先載入影片（按「📂 從 video-hud 資料夾載入」），再開始錄製。');
+        alert('請先按「📂 選擇影片（任意位置）」載入影片，再開始錄製。');
         return;
       }
       if (video.readyState < 2 || !video.videoWidth) {
@@ -3068,7 +3069,7 @@ if (currentMode === 'pitch') {
         return;
       }
       if (!video.src || video.readyState < 2 || !video.videoWidth) {
-        alert('請先載入影片（按「📂 從 video-hud 資料夾載入」），再啟用 AI 自動追蹤。');
+        alert('請先按「📂 選擇影片（任意位置）」載入影片，再啟用 AI 自動追蹤。');
         return;
       }
       const btn = document.getElementById('btnTrack');
@@ -4158,27 +4159,9 @@ if (currentMode === 'pitch') {
       window.open(new URL('../report/', location.href).href, '_blank');
     }
 
-    // 開啟頁面時自動讀取 video-hud 資料夾內的預設影片。
-    // 本機 file:// 沿用原行為；網站版改讀 manifest.json，空清單時不發出任何請求（避免 404）。
+    // 不再自動讀取特定資料夾；影片由使用者從任意位置選擇。
     window.addEventListener('load', () => {
       updateDtwStatus();
-      setTimeout(async () => {
-        if (location.protocol === 'file:') {
-          loadFromVideoHud(true);
-          return;
-        }
-        try {
-          const res = await fetch('video-hud/manifest.json', { cache: 'no-store' });
-          if (!res.ok) return;
-          const list = await res.json();
-          if (Array.isArray(list) && list.length) {
-            document.getElementById('videoHudName').value = list[0];
-            loadFromVideoHud(true);
-          }
-        } catch (_) {
-          // 線上版未放置影片：安靜略過，由使用者自行載入本機影片
-        }
-      }, 200);
     });
   </script>
 
