@@ -883,6 +883,17 @@
 
     /* ---------- 相位＋DTW 並排比較 ---------- */
     .compare-modal { width: min(1020px, 100%); }
+    .cmp-summary {
+      margin: 12px 24px 0;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(0,240,255,.35);
+      background: rgba(0,240,255,.07);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+    .cmp-summary strong { color: var(--cyan); }
+    .cmp-summary .warn { color: #ff6b81; font-weight: 800; }
     .compare-videos {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -1263,6 +1274,9 @@
         <button type="button" class="report-close" onclick="closeDtwCompare()" aria-label="關閉">✕</button>
       </div>
 
+      <!-- 分析中摘要：不用往下捲就能看到成果 -->
+      <div class="cmp-summary" id="cmpSummary"></div>
+
       <div class="compare-videos">
         <div class="compare-col">
           <div class="compare-label">① <span id="cmpRefLabel">參考動作</span> <small>比較畫面靜音</small></div>
@@ -1282,10 +1296,11 @@
 
       <div class="report-body" id="dtwCompareAnalysis"></div>
       <div class="report-foot">
+        <button type="button" class="btn btn-upload" onclick="openFullDtwReport()">📋 顯示完整分析報告</button>
+        <button type="button" class="btn btn-export" onclick="recordDtwAnalysisVideo()">🎬 產生分析影片（MP4）</button>
         <button type="button" class="btn" onclick="downloadReport('html')">💾 下載 HTML 報告</button>
         <button type="button" class="btn" onclick="downloadReport('json')">📄 下載 JSON 資料</button>
-        <button type="button" class="btn" onclick="openFullDtwReport()">📋 開啟完整報告</button>
-        <button type="button" class="btn btn-export" onclick="closeDtwCompare()">關閉</button>
+        <button type="button" class="btn" onclick="closeDtwCompare()">關閉</button>
       </div>
     </div>
   </div>
@@ -3823,7 +3838,18 @@ if (currentMode === 'pitch') {
     // ---------- 兩支影片並排比較 ----------
     function renderDtwCompareAnalysis() {
       const el = document.getElementById('dtwCompareAnalysis');
-      if (el && currentReport) el.innerHTML = reportHTML(currentReport, reportLang);
+      const sum = document.getElementById('cmpSummary');
+      if (!currentReport) return;
+      if (el) el.innerHTML = reportHTML(currentReport, reportLang);
+      if (sum) {
+        const en = reportLang === 'en';
+        const s = currentReport.summary || {};
+        const top = (currentReport.findings || []).find(f => f.level === 'high' || f.level === 'medium');
+        const title = top ? (en ? (top.titleEn || top.title) : top.title) : (en ? 'No major deviations found' : '未發現明顯異常');
+        sum.innerHTML = en
+          ? `<strong>Analysis summary：</strong>Needs fix ${s.high || 0} · Watch ${s.medium || 0} · On target ${s.good || 0}<br><span class="warn">${escapeHTML(title)}</span> — full findings and fixes are below.`
+          : `<strong>分析摘要：</strong>需修正 ${s.high || 0} · 留意 ${s.medium || 0} · 已達標 ${s.good || 0}<br><span class="warn">${escapeHTML(title)}</span> — 完整問題與修正建議在下方。`;
+      }
     }
 
     function setDtwCompareLang(lang) {
@@ -3843,6 +3869,22 @@ if (currentMode === 'pitch') {
       renderDtwCompareAnalysis();
     }
 
+    async function setCompareVideo(el, src, labelEl, label) {
+      labelEl.textContent = label || '動作';
+      if (!src) {
+        labelEl.textContent += '（來源不存在）';
+        el.removeAttribute('src');
+        return;
+      }
+      // 網站版不存放影片；舊的 video-hud/ 路徑直接略過，避免多餘的 404 請求
+      if (location.protocol !== 'file:' && /video-hud\//.test(src)) {
+        labelEl.textContent += '（來源不存在）';
+        el.removeAttribute('src');
+        return;
+      }
+      el.src = src;
+    }
+
     function openDtwCompare() {
       if (!currentReport) {
         alert('請先按「比較並產生報告」建立分析資料。');
@@ -3850,10 +3892,10 @@ if (currentMode === 'pitch') {
       }
       const refV = document.getElementById('dtwRefVideo');
       const tgtV = document.getElementById('dtwTgtVideo');
-      if (dtwRefSrc) refV.src = dtwRefSrc;
-      if (dtwTgtSrc) tgtV.src = dtwTgtSrc;
-      document.getElementById('cmpRefLabel').textContent = dtwRefLabel || '參考動作';
-      document.getElementById('cmpTgtLabel').textContent = dtwTgtLabel || '目標動作';
+      const refLabelEl = document.getElementById('cmpRefLabel');
+      const tgtLabelEl = document.getElementById('cmpTgtLabel');
+      setCompareVideo(refV, dtwRefSrc, refLabelEl, dtwRefLabel || '參考動作');
+      setCompareVideo(tgtV, dtwTgtSrc, tgtLabelEl, dtwTgtLabel || '目標動作');
       refV.currentTime = 0;
       tgtV.currentTime = 0;
       document.getElementById('dtwSeek').value = 0;
@@ -3909,6 +3951,21 @@ if (currentMode === 'pitch') {
       setReportLang(reportLang);
       document.getElementById('reportSiteLink').style.display = location.protocol === 'file:' ? 'none' : '';
       document.getElementById('reportOverlay').classList.add('open');
+    }
+
+    // 直接從比較視窗錄製 HUD 分析影片（含目前的 DTW 報告數據與聲音）
+    async function recordDtwAnalysisVideo() {
+      if (!currentReport) {
+        alert('請先按「比較並產生報告」建立分析資料。');
+        return;
+      }
+      if (!video.src || video.readyState < 2) {
+        alert('請先載入影片，再產生分析影片。');
+        return;
+      }
+      closeDtwCompare();
+      await prepareDirForWrite();
+      await startRecording();
     }
 
     function runDtwCompare() {
