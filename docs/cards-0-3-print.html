@@ -1,0 +1,292 @@
+<!doctype html>
+<!--
+  投球 0 到 3 階動作卡：直式列印版
+  列印設定：A4 直式、雙面、短邊翻頁、規模 100%、不要頁首頁尾。
+  每一面 4 張卡（2 欄 × 2 列），正面頁後面接著同一組的背面頁，裁切即可。
+  內容來源：pitching-stages-0-3-copy.md
+-->
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>投球 0 到 3 階動作卡｜直式列印版</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #E5E5E5;
+      color: #111;
+      font-family: "PingFang TC", "Microsoft JhengHei", sans-serif;
+    }
+    .screen-only {
+      max-width: 900px;
+      margin: 24px auto;
+      padding: 20px 24px;
+      background: #fff;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      line-height: 1.7;
+    }
+    .screen-only h1 { font-size: 22px; margin: 0 0 8px; }
+    .screen-only p { margin: 4px 0; font-size: 14px; }
+    .screen-only strong { color: #0B7285; }
+
+    .sheet {
+      width: 194mm;
+      height: 281mm;
+      margin: 12mm auto;
+      padding: 0;
+      background: #fff;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      grid-template-rows: repeat(2, 1fr);
+      gap: 6mm;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.18);
+    }
+    .card {
+      background: #fff;
+      border: 1px solid #222;
+      border-radius: 0;
+      padding: 5mm;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .bar { height: 3mm; width: 100%; margin-bottom: 3mm; flex: none; }
+    .card-id { font-size: 8pt; letter-spacing: 0.08em; color: #555; margin: 0 0 1mm; }
+    .card-title { font-size: 14pt; font-weight: 700; margin: 0 0 3mm; line-height: 1.25; }
+    .card-label {
+      font-size: 7.5pt; font-weight: 700; letter-spacing: 0.06em;
+      color: #555; margin: 2mm 0 1mm; flex: none;
+    }
+    .card-text { font-size: 9pt; line-height: 1.5; margin: 0; }
+    .card-spacer { flex: 1 1 auto; min-height: 2mm; }
+    .card-foot {
+      font-size: 7pt; color: #555; border-top: 1px solid #ccc;
+      padding-top: 2mm; margin-top: 2mm; flex: none;
+    }
+    .back-head { display: flex; justify-content: space-between; align-items: baseline; gap: 2mm; }
+    .qr {
+      width: 18mm; height: 18mm; border: 1px dashed #888;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 6pt; color: #777; text-align: center; flex: none;
+    }
+    .back-grid { display: flex; gap: 4mm; align-items: flex-start; }
+    .back-grid .grow { flex: 1; }
+
+    @page { size: A4 portrait; margin: 8mm; }
+    @media print {
+      body { background: #fff; }
+      .screen-only { display: none !important; }
+      .sheet {
+        width: 194mm; height: 281mm; margin: 0; box-shadow: none;
+        page-break-after: always; break-after: page;
+      }
+      .sheet:last-child { page-break-after: auto; break-after: auto; }
+      .card { border-color: #111; }
+      * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body>
+  <div class="screen-only">
+    <h1>投球 0 到 3 階動作卡｜直式列印版</h1>
+    <p><strong>列印設定：</strong>A4 直式、雙面、短邊翻頁、規模 100%、關掉頁首頁尾。</p>
+    <p><strong>順序：</strong>第 1 面是第 1 到 4 張正面，第 2 面是同一組背面；第 3 面是第 5 到 8 張正面，以此類推。雙面短邊翻頁才會對齊。</p>
+    <p><strong>裁切：</strong>每面 2 欄 × 2 列，共 4 張。卡面約 94 × 137 公釐，直式。</p>
+    <p>背面 QR 框是給教練聯絡方式或影片示範，印前自行放入。</p>
+  </div>
+
+  <div id="sheets"></div>
+
+  <script>
+    const stages = {
+      0: { name: '安全與熱身', pass: '能獨立完成熱身流程', color: '#00A8B5' },
+      1: { name: '握球與準備', pass: '握球與視線穩定', color: '#2563EB' },
+      2: { name: '站位與朝向', pass: '站位一致', color: '#16A34A' },
+      3: { name: '跨步與落地', pass: '落點穩定', color: '#D97706' }
+    };
+
+    const cards = [
+      { id:'0-1', stage:0, title:'場地與裝備檢查',
+        how:'先看地面有沒有石頭、濕滑或坑洞，確認後方的擋網與距離。球、手套、舒適的鞋子先準備好，不要在投球中途找東西。',
+        error:'直接拿球就熱身，忽略後方有人在撿球。',
+        down:'只做場地檢查，不投球。', up:'自己布置場地並向教練說出三個風險點。' },
+      { id:'0-2', stage:0, title:'動態熱身',
+        how:'從慢到快，肩關節前後環繞、手臂畫圈、胸椎左右轉、弓步壓髖，每個動作做一組。目的是讓關節先動到角度，不是拉到痠。',
+        error:'只甩手臂，不轉身體；或一開始就拉到痛。',
+        down:'減少幅度與速度。', up:'加入短距離傳接球。' },
+      { id:'0-3', stage:0, title:'手臂準備',
+        how:'用很輕的阻力做肩外轉與擴胸，控制節奏，不要彈震。感覺是「喚醒」，不是「練力量」。',
+        error:'拿太重的彈力帶，做完反而緊。',
+        down:'徒手做同樣路線。', up:'增加次數但不增加阻力。' },
+      { id:'0-4', stage:0, title:'疼痛檢查與停止規則',
+        how:'熱身後先做一次小幅投擲。如果肩膀或手肘刺痛、麻，立刻停。不是「忍一下就過去」，今天不要投。',
+        error:'把痠當成熱身不足，硬撐完課。',
+        down:'改做接球與步伐練習，不投。', up:'記錄哪個動作會痛，帶給教練看。' },
+      { id:'0-5', stage:0, title:'年齡與投球數',
+        how:'青少年依所屬聯盟的年齡規定控制投球數與休息天數，不因為「今天感覺很好」就加量。教練與家長一起記。',
+        error:'只記局數，不記球數；連續兩天投滿。',
+        down:'當天只做熱身與接球。', up:'自己填寫投球紀錄表。' },
+
+      { id:'1-1', stage:1, title:'四縫線握球',
+        how:'食指與中指跨過縫線，拇指在下方托住，球不要捏進掌心。留一點空間，手指才有辦法在出手時撥球。',
+        error:'整隻手把球包住，出手只剩推。',
+        down:'先只做手指位置，不投。', up:'閉眼摸出縫線位置。' },
+      { id:'1-2', stage:1, title:'手指壓力',
+        how:'食指與中指負責方向，拇指負責穩定。壓力放在手指，不是掌心。拿起球時感覺「兩條手指在控制」。',
+        error:'握太緊，出手時手指來不及撥。',
+        down:'用軟球練習放鬆。', up:'在不同握法間切換，感覺壓力差。' },
+      { id:'1-3', stage:1, title:'手套的戴法',
+        how:'手套戴在慣用手的相反手，手指伸到底，投球前球放在手套裡，不要握在手套外。手套也是你的瞄準框。',
+        error:'手套鬆垮，球一直掉出來。',
+        down:'先只做拿球與收球的動作。', up:'把手套當瞄準點，練注視。' },
+      { id:'1-4', stage:1, title:'注視目標',
+        how:'從準備到出手，眼睛看同一個點。目標可以是捕手的手套或一個明確的點，不要中途移到球上。',
+        error:'出手瞬間低頭看自己的手。',
+        down:'只練注視十秒不動。', up:'加入步伐後仍保持注視。' },
+      { id:'1-5', stage:1, title:'預備姿勢的重心',
+        how:'站好後重心放中間偏後腳，膝蓋微彎，不要僵直。感覺是可以隨時起步的狀態。',
+        error:'整個人往前傾，第一步還沒踏就失衡。',
+        down:'只做靜態站立。', up:'加上呼吸節奏。' },
+      { id:'1-6', stage:1, title:'呼吸與節奏口令',
+        how:'吸氣預備，吐氣起步。用「預備、走」兩個口令把節奏固定下來，每次都一樣。',
+        error:'急促起步，動作趕在呼吸前面。',
+        down:'先只喊口令不走。', up:'自己數拍，不靠教練喊。' },
+      { id:'1-7', stage:1, title:'球在手套中的位置',
+        how:'球在手套裡靠手指側，讓你低頭就能看到，但不用低頭。取出球的手路線越短越好。',
+        error:'球放在手套底部，每次都要翻找。',
+        down:'只練取球動作。', up:'取球同時保持注視。' },
+      { id:'1-8', stage:1, title:'出手前的手腕',
+        how:'手腕保持放鬆但不塌，手指最後才撥球。想法是「手指帶球走」，不是「手臂把球丟出去」。',
+        error:'手腕過早用力，球往下壓。',
+        down:'近距離傳接，只感覺手指。', up:'加入完整步伐。' },
+
+      { id:'2-1', stage:2, title:'側身站位',
+        how:'以右投為例，左腳在前指向目標，右腳在後。身體像側對目標的一扇門，不是正面對著它。',
+        error:'整個人正對本壘，只能用胳膊推。',
+        down:'先只站側身不投。', up:'閉眼站好再睜眼檢查。' },
+      { id:'2-2', stage:2, title:'雙腳寬度',
+        how:'兩腳比肩膀略寬，寬到站得穩，但還能舒服地邁步。太窄會晃，太寬會卡住髖。',
+        error:'為求穩站太寬，第一步跨不出來。',
+        down:'用肩膀寬度當基準。', up:'找出自己最舒服的寬度並記錄。' },
+      { id:'2-3', stage:2, title:'骨盆朝向',
+        how:'髖部跟著前腳方向，微微側對目標。你可以用一條腰間的線當對照，確認每次都一樣。',
+        error:'腳側了，髖還是正對目標。',
+        down:'先只調整腳與髖。', up:'加上肩膀時序。' },
+      { id:'2-4', stage:2, title:'肩膀水平',
+        how:'兩邊肩膀盡量同高，投球臂不要提前聳起。手套側的手臂當作另一半的平衡。',
+        error:'投球臂早就抬高，身體還沒準備好。',
+        down:'只做靜態聳肩放鬆。', up:'加入步伐後檢查肩線。' },
+      { id:'2-5', stage:2, title:'頭部與視線',
+        how:'下巴微收，眼睛看目標。頭在整套動作裡盡量少跑，它是你的水平尺。',
+        error:'一起步就低頭看腳。',
+        down:'只練站著注視。', up:'起步後仍保持頭部穩定。' },
+      { id:'2-6', stage:2, title:'手套側手臂',
+        how:'手套放在胸前偏目標方向，當作瞄準與平衡的支架。出手前它先指向目標，再收。',
+        error:'手套垂在身側，上半身沒有對稱的支點。',
+        down:'只做手套指向練習。', up:'配合步伐做指向。' },
+      { id:'2-7', stage:2, title:'上半身微後傾',
+        how:'從髖部以上稍微往後，像靠在隱形的牆上。彎的地方是髖，不是腰。',
+        error:'用腰往後折，變成透支。',
+        down:'靠牆體會髖部後坐。', up:'拿球做同樣姿勢。' },
+      { id:'2-8', stage:2, title:'重心在後腳',
+        how:'預備時大部分重量放在後腳，前腳輕輕點地。起步時才把重量送出去。',
+        error:'一開始就壓在前腳，第一步變成拖。',
+        down:'前後腳交換感受重量。', up:'加入呼吸口令。' },
+      { id:'2-9', stage:2, title:'啟動前的停頓',
+        how:'站好後停一個呼吸，確認腳、髖、肩、眼睛都在位，再起步。這個停頓是你的開關。',
+        error:'還沒站穩就起步，每次都不一樣。',
+        down:'只練停頓。', up:'縮短停頓但保持檢查。' },
+
+      { id:'3-1', stage:3, title:'前腳邁出方向',
+        how:'前腳朝目標邁出，不要往外撇。你可以沿著一條地上的線練習，讓腳掌跟線走。',
+        error:'前腳往外開，身體跟著歪。',
+        down:'只練邁步不投。', up:'在線上完整邁步。' },
+      { id:'3-2', stage:3, title:'步幅長度',
+        how:'跨到你舒服、還能控制的位置。不是越大越好，先求每次都一樣，再慢慢加。',
+        error:'刻意跨大，落地時整個人往前撲。',
+        down:'縮短步幅。', up:'記錄自己的步幅，保持固定。' },
+      { id:'3-3', stage:3, title:'落腳位置',
+        how:'前腳落在目標線附近，不要交叉踩過線。落地後你應該站得住，不是越投越偏。',
+        error:'每次落點都不同，球也跟著散。',
+        down:'在地上貼一條膠帶當目標。', up:'不看地面也能踩到附近。' },
+      { id:'3-4', stage:3, title:'腳掌角度',
+        how:'落地時前腳腳掌大致朝前，可以稍微打開一點點，但不要完全橫過來。',
+        error:'腳掌向外九十度，髖跟著鎖住。',
+        down:'先只踩位置不要求角度。', up:'加上投球檢查。' },
+      { id:'3-5', stage:3, title:'後腳蹬地',
+        how:'前腳落地時，後腳的膝蓋往目標方向推送，後腳尖跟著轉。力量是從後面送出去的，不是前面拉出去的。',
+        error:'後腳留在原地拖，整個人只剩上半身。',
+        down:'只練後腳推送。', up:'配合前腳落地。' },
+      { id:'3-6', stage:3, title:'髖部前移',
+        how:'落地後髖部繼續往前，帶動上半身。順序是腳先、髖再、肩最後。',
+        error:'上半身先轉，髖還在後面。',
+        down:'用手扶髖感受前移。', up:'拿球做同樣順序。' },
+      { id:'3-7', stage:3, title:'落地時的頭部',
+        how:'落地時頭部盡量維持原來的位置，眼睛還在目標上。頭跑掉，球通常就跟著跑。',
+        error:'落地瞬間低頭或歪頭。',
+        down:'只邁步不投，保持注視。', up:'加上球後仍保持。' },
+      { id:'3-8', stage:3, title:'手臂跟上的時機',
+        how:'前腳先落地，手臂才把球送出去。你會聽到自己的節奏是「踏、送」，不是「送、踏」。',
+        error:'還沒落地就出手，整個人往前甩。',
+        down:'口號先喊「踏、送」。', up:'用手機慢動作檢查。' },
+      { id:'3-9', stage:3, title:'落地緩衝',
+        how:'前腳落地時膝蓋微彎，像接住自己的重量。站得住，才代表這一步控制住了。',
+        error:'膝蓋打直硬頂，整個人晃。',
+        down:'原地練落地彎膝。', up:'完整投球後檢查有沒有站穩。' },
+      { id:'3-10', stage:3, title:'常見錯誤 過早出手',
+        how:'如果你總是在落地前出手，先退回來縮短步幅，只練「踏、送」的口號。等節奏對了再加距離。',
+        error:'為了解決出手早，反而跨更大，結果更亂。',
+        down:'只做步伐加口號，不拿球。', up:'恢復完整投球，用慢動作驗收。' }
+    ];
+
+    function front(card) {
+      const s = stages[card.stage];
+      return '<article class="card">' +
+        '<div class="bar" style="background:' + s.color + '"></div>' +
+        '<p class="card-id">投球 0 到 3 階 · 第 ' + card.stage + ' 階 · ' + s.name + ' · ' + card.id + '</p>' +
+        '<h2 class="card-title">' + card.title + '</h2>' +
+        '<p class="card-label">怎麼做</p>' +
+        '<p class="card-text">' + card.how + '</p>' +
+        '<p class="card-label">常見錯誤</p>' +
+        '<p class="card-text">' + card.error + '</p>' +
+        '<div class="card-spacer"></div>' +
+        '<div class="card-foot">本階通過條件：' + s.pass + '　｜　示範學員不代表成果保證</div>' +
+        '</article>';
+    }
+
+    function back(card) {
+      const s = stages[card.stage];
+      return '<article class="card">' +
+        '<div class="bar" style="background:' + s.color + '"></div>' +
+        '<div class="back-head">' +
+          '<p class="card-id">' + card.id + ' · ' + s.name + '</p>' +
+          '<div class="qr">示範影片<br />QR</div>' +
+        '</div>' +
+        '<h2 class="card-title">' + card.title + '</h2>' +
+        '<div class="back-grid">' +
+          '<div class="grow">' +
+            '<p class="card-label">退階</p>' +
+            '<p class="card-text">' + card.down + '</p>' +
+            '<p class="card-label">進階</p>' +
+            '<p class="card-text">' + card.up + '</p>' +
+          '</div>' +
+        '</div>' +
+        '<div class="card-spacer"></div>' +
+        '<div class="card-foot">疼痛就停　｜　青少年需合格成人陪同　｜　' + s.pass + '</div>' +
+        '</article>';
+    }
+
+    let html = '';
+    for (let i = 0; i < cards.length; i += 4) {
+      const group = cards.slice(i, i + 4);
+      html += '<section class="sheet">' + group.map(front).join('') + '</section>';
+      html += '<section class="sheet">' + group.map(back).join('') + '</section>';
+    }
+    document.getElementById('sheets').innerHTML = html;
+  </script>
+</body>
+</html>
