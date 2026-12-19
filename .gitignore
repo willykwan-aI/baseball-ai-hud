@@ -17,6 +17,9 @@ pnpm-debug.log*
 .env
 .env.production
 
+# 本機商業文件：不納入公開 repo（由 git rm --cached 停止追蹤）
+docs/
+
 # macOS-specific files
 .DS_Store
 
