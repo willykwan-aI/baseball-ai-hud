@@ -1256,7 +1256,7 @@
   <canvas id="exportCanvas"></canvas>
 
   <div class="hint-text">
-    💡 <b>操作提示：</b>按<b>「📂 選擇影片（任意位置）」</b>直接挑選本機 MP4（也可以在拖曳區放檔案）；不需要放在特定資料夾。若要錄製完成自動存檔，先按<b>「💾 設定儲存目錄」</b>選擇要儲存的資料夾（只需設定一次，之後會記住），錄製完成就會存入 <b>AI_棒球分析_日期.mp4</b>；沒設定則下載到瀏覽器下載區。<b>錄製會從目前播放／滑桿位置開始</b>，不是固定從頭；先移到想開始的秒數再按錄製。按<b>「🤖 啟用 AI 自動追蹤」</b>讓圓點跟著球員關節移動，<b>模型已內建在 mediapipe/ 資料夾，完全不需連網</b>。追蹤中四條動力 BAR 會<b>改由真實關節角度即時量測</b>（顯示度數），關閉追蹤則退回滑桿模擬值。匯出的 MP4 會保留下方三張數據卡、動力 BAR、數值範圍與 CTA。按<b>「📋 產生分析報告」</b>可檢視動作問題與修正建議，並下載 HTML / JSON 報告。工具列下方可切換<b>分析引擎</b>：「相位＋DTW」需先記錄參考與目標兩段動作再比較，完成後會<b>並排顯示兩支影片並同步播放</b>，下方附上文字分析；Biomech Emcee／icSPORTS／KIPS 三項為方法說明與外部連結，<b>尚未整合</b>。<b>影片聲音會保留</b>：播放列可調音量／靜音，匯出的 MP4 會混入原影片聲音；若瀏覽器擋下自動播放，按播放列上的 <b>🔇</b> 即可開聲音。<b>16:9 橫屏可用 0.8×／1×／1.5×／2× 縮放</b>（預設 0.8×，匯出解析度同步調整）；<b>9:16 與 4:5 的數據面板已移到左側</b>，與右側影片並排，不再擋住畫面。AI 追蹤現在使用<b>影片實際顯示範圍</b>換算，已修正直式模式的偏移；若個別視角仍有偏差，按<b>「🎯 校準偏移」</b>後拖曳任一發光圓點到正確位置即可微調，再按一次則清除偏移。
+    💡 <b>操作提示：</b>按<b>「📂 選擇影片（任意位置）」</b>直接挑選本機 MP4（也可以在拖曳區放檔案）；不需要放在特定資料夾。若要錄製完成自動存檔，先按<b>「💾 設定儲存目錄」</b>選擇要儲存的資料夾（只需設定一次，之後會記住），錄製完成就會存入 <b>AI_棒球分析_日期.mp4</b>；沒設定則下載到瀏覽器下載區。<b>錄製會從目前播放／滑桿位置開始</b>，不是固定從頭；先移到想開始的秒數再按錄製。按<b>「🤖 啟用 AI 自動追蹤」</b>讓圓點跟著球員關節移動，<b>模型已內建在 mediapipe/ 資料夾，完全不需連網</b>。追蹤中四條動力 BAR 會<b>改由真實關節角度即時量測</b>（顯示度數），關閉追蹤則退回滑桿模擬值。匯出的 MP4 會保留下方三張數據卡、動力 BAR、數值範圍與 CTA。按<b>「📋 產生分析報告」</b>可檢視動作問題與修正建議，並下載 HTML / JSON 報告。工具列下方可切換<b>分析引擎</b>：「相位＋DTW」需先記錄參考與目標兩段動作再比較，完成後會<b>並排顯示兩支影片並同步播放</b>，下方附上文字分析；Biomech Emcee／icSPORTS／KIPS 三項為方法說明與外部連結，<b>尚未整合</b>。<b>影片聲音會保留</b>：播放列可調音量／靜音，匯出的 MP4 會混入原影片聲音；若瀏覽器擋下自動播放，按播放列上的 <b>🔇</b> 即可開聲音。<b>16:9 橫屏可用 0.8×／1×／1.5×／2× 縮放</b>（預設 0.8×，匯出解析度同步調整）；<b>9:16 與 4:5 的數據面板已移到左側</b>，與右側影片並排，不再擋住畫面。AI 追蹤現在使用<b>影片實際顯示範圍</b>換算，已修正直式模式的偏移；若個別視角仍有偏差，按<b>「🎯 校準偏移」</b>後拖曳任一發光圓點到正確位置即可微調，再按一次則清除偏移。比較視窗內可按<b>「🎞️ 合成並排影片（無聲）」</b>，把兩段影片合成左右分割畫面的 MP4 下載。
   </div>
 
   <!-- 相位＋DTW 並排比較彈窗 -->
@@ -1298,6 +1298,7 @@
       <div class="report-foot">
         <button type="button" class="btn btn-upload" onclick="openFullDtwReport()">📋 顯示完整分析報告</button>
         <button type="button" class="btn btn-export" onclick="recordDtwAnalysisVideo()">🎬 產生分析影片（MP4）</button>
+        <button type="button" class="btn btn-upload" id="btnSplitExport" onclick="exportSideBySideVideo()">🎞️ 合成並排影片（無聲）</button>
         <button type="button" class="btn" onclick="downloadReport('html')">💾 下載 HTML 報告</button>
         <button type="button" class="btn" onclick="downloadReport('json')">📄 下載 JSON 資料</button>
         <button type="button" class="btn" onclick="closeDtwCompare()">關閉</button>
@@ -3966,6 +3967,170 @@ if (currentMode === 'pitch') {
       closeDtwCompare();
       await prepareDirForWrite();
       await startRecording();
+    }
+
+    // ---------- 合成左右並排影片（無聲） ----------
+    let splitRecording = false;
+
+    function getSilentMimeType() {
+      const candidates = [
+        'video/mp4;codecs=avc1.42E01E',
+        'video/mp4',
+        'video/webm;codecs=vp9',
+        'video/webm;codecs=vp8',
+        'video/webm'
+      ];
+      if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return '';
+      return candidates.find(m => MediaRecorder.isTypeSupported(m)) || '';
+    }
+
+    function getDtwSegment(kind) {
+      const isRef = kind === 'reference';
+      const src = isRef ? dtwRefSrc : dtwTgtSrc;
+      const s = parseFloat(document.getElementById(isRef ? 'dtwRefStart' : 'dtwTgtStart').value);
+      const e = parseFloat(document.getElementById(isRef ? 'dtwRefEnd' : 'dtwTgtEnd').value);
+      const start = isFinite(s) && s >= 0 ? s : 0;
+      const end = isFinite(e) && e > start ? e : null;
+      return { src, start, end, label: isRef ? '① 參考動作' : '② 目標動作' };
+    }
+
+    function waitVideoReady(el) {
+      return new Promise((resolve, reject) => {
+        if (el.readyState >= 2 && el.videoWidth) return resolve();
+        const ok = () => { cleanup(); resolve(); };
+        const bad = () => { cleanup(); reject(new Error('影片無法解碼')); };
+        const cleanup = () => {
+          clearTimeout(timer);
+          el.removeEventListener('loadeddata', ok);
+          el.removeEventListener('error', bad);
+        };
+        const timer = setTimeout(ok, 10000);
+        el.addEventListener('loadeddata', ok);
+        el.addEventListener('error', bad);
+      });
+    }
+
+    function seekVideo(el, t) {
+      return new Promise(resolve => {
+        if (Math.abs(el.currentTime - t) < 0.05) return resolve();
+        const done = () => { clearTimeout(timer); el.removeEventListener('seeked', done); resolve(); };
+        const timer = setTimeout(done, 3000);
+        el.addEventListener('seeked', done);
+        el.currentTime = t;
+      });
+    }
+
+    function drawVideoCover(ctx, v, x, y, w, h) {
+      ctx.fillStyle = '#050810';
+      ctx.fillRect(x, y, w, h);
+      if (!v || v.readyState < 2 || !v.videoWidth) return;
+      const scale = Math.min(w / v.videoWidth, h / v.videoHeight);
+      const dw = v.videoWidth * scale;
+      const dh = v.videoHeight * scale;
+      ctx.drawImage(v, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+    }
+
+    function drawSplitFrame(ctx, w, h, v1, v2) {
+      const half = w / 2;
+      drawVideoCover(ctx, v1, 0, 0, half, h);
+      drawVideoCover(ctx, v2, half, 0, half, h);
+      ctx.fillStyle = '#00f0ff';
+      ctx.fillRect(half - 1, 0, 2, h);
+      ctx.font = 'bold 18px sans-serif';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText('① 參考動作', 16, 30);
+      ctx.fillText('② 目標動作', half + 16, 30);
+      ctx.fillStyle = '#00f0ff';
+      ctx.font = 'bold 14px sans-serif';
+      ctx.fillText(`${(v1.currentTime || 0).toFixed(1)}s`, 16, h - 16);
+      ctx.fillText(`${(v2.currentTime || 0).toFixed(1)}s`, half + 16, h - 16);
+    }
+
+    async function exportSideBySideVideo() {
+      if (splitRecording) return;
+      const seg1 = getDtwSegment('reference');
+      const seg2 = getDtwSegment('target');
+      if (!seg1.src || !seg2.src) {
+        alert('請先記錄兩段動作或選擇兩支影片，再合成並排影片。');
+        return;
+      }
+      if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) {
+        alert('目前瀏覽器不支援畫面合成錄製，請改用最新版 Chrome / Edge。');
+        return;
+      }
+
+      const btn = document.getElementById('btnSplitExport');
+      const v1 = document.getElementById('dtwRefVideo');
+      const v2 = document.getElementById('dtwTgtVideo');
+      btn.disabled = true;
+      btn.textContent = '⏳ 合成中…';
+      splitRecording = true;
+
+      try {
+        v1.pause(); v2.pause();
+        v1.src = seg1.src;
+        v2.src = seg2.src;
+        await waitVideoReady(v1);
+        await waitVideoReady(v2);
+        await seekVideo(v1, seg1.start);
+        await seekVideo(v2, seg2.start);
+
+        const canvas = document.createElement('canvas');
+        canvas.width = 1280;
+        canvas.height = 720;
+        const ctx = canvas.getContext('2d');
+        drawSplitFrame(ctx, canvas.width, canvas.height, v1, v2);
+
+        const stream = canvas.captureStream(30);
+        const mime = getSilentMimeType();
+        const rec = new MediaRecorder(stream, mime
+          ? { mimeType: mime, videoBitsPerSecond: 6000000 }
+          : { videoBitsPerSecond: 6000000 });
+        const chunks = [];
+        rec.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+        rec.onstop = () => {
+          const ext = (rec.mimeType || '').includes('webm') ? 'webm' : 'mp4';
+          const blob = new Blob(chunks, { type: rec.mimeType || 'video/mp4' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `AI_並排比較_${reportStamp()}.${ext}`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 2000);
+          stream.getTracks().forEach(t => t.stop());
+          v1.pause(); v2.pause();
+          splitRecording = false;
+          btn.disabled = false;
+          btn.textContent = '🎞️ 合成並排影片（無聲）';
+        };
+        rec.start(200);
+
+        const maxDur = Math.max(
+          seg1.end != null ? seg1.end - seg1.start : (v1.duration || 0) - seg1.start,
+          seg2.end != null ? seg2.end - seg2.start : (v2.duration || 0) - seg2.start
+        );
+        const startedAt = performance.now();
+        await Promise.all([v1.play().catch(() => {}), v2.play().catch(() => {})]);
+        const loop = () => {
+          if (!splitRecording) return;
+          drawSplitFrame(ctx, canvas.width, canvas.height, v1, v2);
+          const elapsed = (performance.now() - startedAt) / 1000;
+          const done = (v1.ended && v2.ended) || elapsed >= maxDur + 1.5;
+          if (done || rec.state !== 'recording') {
+            if (rec.state === 'recording') rec.stop();
+            return;
+          }
+          requestAnimationFrame(loop);
+        };
+        requestAnimationFrame(loop);
+      } catch (err) {
+        alert('合成失敗：' + err.message);
+        splitRecording = false;
+        btn.disabled = false;
+        btn.textContent = '🎞️ 合成並排影片（無聲）';
+      }
     }
 
     function runDtwCompare() {
